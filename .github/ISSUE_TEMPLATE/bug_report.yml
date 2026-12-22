@@ -1,0 +1,98 @@
+name: 🐛 Bug 报告
+description: 功能不能用、读数错误、界面异常，请按项填写
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！为了让问题能被复现，请尽量填完整。
+        **涉及「读不到信息 / 功能不能用」时，请务必附上「我的 → 底层自检」的结果。**
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 简述现象，以及你期望的正确结果
+      placeholder: 例如：已授予 Root，但「Root 深度扫描」开关仍是灰色，自检里 su 执行层显示超时
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 从打开 App 开始，按顺序列出
+      placeholder: |
+        1. 打开 App
+        2. 进入「我的」
+        3. 点「底层自检」
+        4. 观察到 …
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      multiple: true
+      options:
+        - 底层自检 / Root 授权
+        - 设备信息 / 网络读数
+        - 病毒查杀 / SH 脚本扫描
+        - 清理规则
+        - 安全屋 / 摇一摇 / 反勒索
+        - 检查更新 / 镜像切换
+        - 界面 / 中文乱码
+        - CI / 构建
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 底层自检结果
+      description: 「我的 → 底层自检」里各项的真实读数与失败原因，可直接粘贴文字
+      placeholder: |
+        su 执行层：ok / uid 输出 0 / 54ms
+        Root 授权：已获得 uid 0
+        设备信息：memTotalGb=… cpuCores=… resolution=…
+        失败原因：…
+      render: shell
+
+  - type: input
+    id: version
+    attributes:
+      label: App 版本 / commit
+      placeholder: v1.0.0（或 commit 短哈希）
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: 例如 Xiaomi 14 / Android 15 / Magisk 28
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root
+    attributes:
+      label: Root 状态
+      options:
+        - 已授权（uid 0）
+        - 已安装 Root 方案但未授权本应用
+        - 未 Root
+        - 不确定
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已确认装的是本次改动后重新构建的 APK，不是旧包
+          required: true
+        - label: 我已搜索过现有 Issue，没有重复
+          required: true

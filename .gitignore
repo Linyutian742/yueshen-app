@@ -1,0 +1,29 @@
+# Gradle / Android Studio
+.gradle/
+build/
+*/build/
+local.properties
+.idea/
+*.iml
+.cxx/
+captures/
+.externalNativeBuild/
+
+# 构建产物与签名材料（绝不提交）
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# 日志
+*.log
+
+# Windows 批处理 / 本地工具（一律不进仓库）
+*.bat

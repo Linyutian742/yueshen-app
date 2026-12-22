@@ -1,0 +1,20 @@
+{
+  "version": "1.0.1",
+  "versionCode": 2,
+  "publishedAt": "2026-12-13",
+  "apk": "https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.1/yueshen-kernel-v1.0.1.apk",
+  "sha256": "",
+  "changelog": [
+    "更新链路测试版本",
+    "验证检查更新、版本号比对、镜像切换与下载安装",
+    "修复系统信息读取与中文乱码问题"
+  ],
+  "mirrors": [
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/",
+    "https://hub.gitmirror.com/",
+    "https://gh.llkk.cc/",
+    "https://moeyy.cn/gh-proxy/",
+    "https://ghproxy.homeboyc.cn/"
+  ]
+}

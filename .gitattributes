@@ -1,0 +1,27 @@
+# GitHub 官方推荐：统一换行符，避免 Windows/Unix 混用产生整文件 diff
+* text=auto eol=lf
+
+# 二进制资源：禁止任何换行转换或 diff 猜测
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.apk binary
+*.aab binary
+*.jar binary
+*.jks binary
+*.keystore binary
+
+# 明确声明文本文件编码/换行
+*.java text eol=lf
+*.xml text eol=lf
+*.gradle text eol=lf
+*.properties text eol=lf
+*.json text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.py text eol=lf

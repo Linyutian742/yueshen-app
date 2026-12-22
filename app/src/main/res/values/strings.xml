@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">悦神内核</string>
+    <string name="accessibility_label">悦神内核 · 安全护盾</string>
+    <string name="accessibility_description">识别恶意弹窗、自动跳过广告，仅在本机本地分析界面文字，不上传任何数据。</string>
+    <string name="guard_channel">防护提醒</string>
+    <string name="guard_channel_desc">风险拦截、扫描结果与防护提醒</string>
+    <string name="guard_running">安全屋守护中</string>
+</resources>

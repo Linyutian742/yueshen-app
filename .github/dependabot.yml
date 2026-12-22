@@ -1,0 +1,16 @@
+# GitHub 官方 Dependabot 配置：https://docs.github.com/en/code-security/dependabot
+version: 2
+updates:
+  # 只跟踪 GitHub Actions 版本；本工程无第三方 Gradle / npm 依赖
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

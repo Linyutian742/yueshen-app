@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-13",
+  "note": "本工程自带的清理规则配置，可从 GitHub 下载更新。只作用于本应用私有缓存/临时目录与 /data/local/tmp；落盘前会做安全校验，删除前必须逐项确认。",
+  "rules": [
+    {
+      "id": "app_cache",
+      "title": "应用缓存",
+      "desc": "本应用与 WebView 产生的缓存",
+      "level": "safe",
+      "dirs": ["@cache", "@files/cache"],
+      "suffix": [".tmp", ".cache"]
+    },
+    {
+      "id": "apk_residue",
+      "title": "安装包残留",
+      "desc": "下载目录里的临时安装包碎片",
+      "level": "careful",
+      "dirs": ["@files/Download"],
+      "suffix": [".apk.tmp", ".download", ".part"]
+    },
+    {
+      "id": "sh_temp",
+      "title": "脚本临时文件",
+      "desc": "脚本执行留下的临时输出",
+      "level": "careful",
+      "dirs": ["@files/tmp", "/data/local/tmp"],
+      "suffix": [".tmp", ".out", ".bak"]
+    },
+    {
+      "id": "log_files",
+      "title": "日志文件",
+      "desc": "本应用运行日志与崩溃记录",
+      "level": "safe",
+      "dirs": ["@files"],
+      "suffix": [".log"]
+    }
+  ]
+}
