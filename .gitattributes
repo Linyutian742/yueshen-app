@@ -1,7 +1,7 @@
-# GitHub 官方推荐：统一换行符，避免 Windows/Unix 混用产生整文件 diff
+# GitHub recommended: normalize line endings to avoid whole-file diffs
 * text=auto eol=lf
 
-# 二进制资源：禁止任何换行转换或 diff 猜测
+# Binary assets: no line-ending conversion or diff guessing
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -12,7 +12,7 @@
 *.jks binary
 *.keystore binary
 
-# 明确声明文本文件编码/换行
+# Explicit text file line endings
 *.java text eol=lf
 *.xml text eol=lf
 *.gradle text eol=lf

@@ -1,67 +1,48 @@
-# 贡献者行为准则
+# Contributor Covenant Code of Conduct
 
-## 我们的承诺
+## Our Pledge
 
-作为社区成员、贡献者和维护者，我们承诺让每个人参与本项目的过程都不受骚扰，无论年龄、体型、可见或不可见的残障、族裔、性别特征、性别认同与表达、经验水平、教育程度、社会经济地位、国籍、外貌、种族、宗教或性取向如何。
+We as members, contributors, and leaders pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
 
-我们承诺以有助于建立开放、友善、多元、包容与健康社区的方式行事和互动。
+We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
 
-## 我们的标准
+## Our Standards
 
-有助于营造积极环境的行为包括：
+Examples of behavior that contributes to a positive environment:
 
-- 对他人展现同理与善意
-- 尊重不同的意见、观点与经验
-- 给出并优雅接受建设性反馈
-- 承担责任，向受影响的人道歉，并从经验中学习
-- 关注对整个社区最有利的事，而不只是个人当下想法
+* Demonstrating empathy and kindness toward other people
+* Being respectful of differing opinions, viewpoints, and experiences
+* Giving and gracefully accepting constructive feedback
+* Accepting responsibility and apologizing to those affected by our mistakes
+* Focusing on what is best for the overall community
 
-不可接受的行为包括：
+Examples of unacceptable behavior:
 
-- 使用带有性暗示的言语或图像，以及任何形式的性关注或性骚扰
-- 挑衅、侮辱或贬损性评论，人身或政治攻击
-- 公开或私下骚扰
-- 未经明确许可公开他人隐私信息，例如住址或电子邮箱
-- 其他在职业环境中可被合理认定为不当的行为
+* The use of sexualized language or imagery and sexual attention or advances of any kind
+* Trolling, insulting or derogatory comments, and personal or political attacks
+* Public or private harassment
+* Publishing others' private information without explicit permission
+* Other conduct which could reasonably be considered inappropriate in a professional setting
 
-## 执行责任
+## Enforcement Responsibilities
 
-项目维护者负责澄清与落实可接受行为标准，并会对任何其认定为不当、威胁、冒犯或有害的行为采取适当且公平的纠正措施。
+Community leaders are responsible for clarifying and enforcing our standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
 
-维护者有权移除、编辑或拒绝不符合本行为准则的评论、提交、代码、Issue 及其他贡献，并在适当时说明理由。
+## Scope
 
-## 适用范围
+This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public spaces.
 
-本行为准则适用于所有项目空间，也适用于个人在公开场合正式代表项目时。代表项目的情形包括使用官方项目邮箱、通过官方社交媒体账号发言，或在线上/线下活动中作为指定代表出席。
+## Enforcement
 
-## 执行
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through the repository owner or [Private vulnerability reporting](https://github.com/Linyutian742/yueshen-app/security/advisories/new). All complaints will be reviewed and investigated promptly and fairly.
 
-遭遇或目击不可接受行为，或对此有其它顾虑，请通过仓库的安全私下报告入口通知维护者（见 [SECURITY.md](SECURITY.md)）。所有投诉都会被及时、公正地审查与调查。
+## Enforcement Guidelines
 
-维护者负有保密义务，会尊重事件报告者的隐私与安全。
+1. **Correction**: a private, written warning, providing clarity around the nature of the violation.
+2. **Warning**: a warning with consequences for continued behavior, no interaction with the people involved for a specified period.
+3. **Temporary Ban**: a temporary ban from any sort of interaction or public communication with the community.
+4. **Permanent Ban**: a permanent ban from any sort of public interaction within the community.
 
-## 执行指引
+## Attribution
 
-维护者会依据下列分级，判断违反行为的后果：
-
-### 1. 纠正
-**社区影响**：使用不当言语，或其他被认为不专业、不受欢迎的行为。
-**后果**：由维护者发出非公开的书面警告，说明违规性质并解释为何不当；可能要求公开道歉。
-
-### 2. 警告
-**社区影响**：单次事件或一连串行为构成的违规。
-**后果**：警告并说明持续行为的后果。在指定时间内不得与相关人员互动，包括主动与行为准则执行者互动；违反此条可能导致临时或永久封禁。
-
-### 3. 临时封禁
-**社区影响**：严重违反社区标准，包括持续的不当行为。
-**后果**：在指定时间内禁止与社区进行任何形式的互动或公开交流。违反此条将导致永久封禁。
-
-### 4. 永久封禁
-**社区影响**：表现出违反社区标准的行为模式，包括持续的不当行为、骚扰个人，或对某类群体进行攻击或贬低。
-**后果**：永久禁止在社区内任何形式的公开互动。
-
-## 归属
-
-本行为准则改编自 [Contributor Covenant](https://www.contributor-covenant.org) [2.1 版](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html)，这也是 GitHub 提供仓库行为准则时使用的默认模板。
-
-常见问题见 [https://www.contributor-covenant.org/faq](https://www.contributor-covenant.org/faq)。
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1, available at https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.

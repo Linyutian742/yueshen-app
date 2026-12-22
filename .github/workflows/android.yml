@@ -7,27 +7,27 @@ on:
   pull_request:
   workflow_dispatch:
 
-# GitHub 官方最小权限建议：默认只读，job 需要写权限时单独提权
+# GitHub recommends least privilege: read-only by default, opt in per job.
 permissions:
   contents: read
 
-# 同一分支的重复 push 只保留最新一次运行，避免排队浪费
+# Only keep the newest run for the same ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # ============ 第一优先：保证 APK 一定能编译出来 ============
+  # 1. Always guarantee that a valid APK can be built.
   verify-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: 校验仓库标准布局
+      - name: Verify repository layout
         run: python3 scripts/verify_repo.py
 
-      - name: 校验更新配置
+      - name: Verify update configuration
         run: python3 scripts/verify_update.py
 
       - name: Set up JDK 17
@@ -36,12 +36,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 会根据 gradle/wrapper/gradle-wrapper.properties 安装 Gradle 8.9 并加入 PATH
+      # Installs Gradle 8.9 from gradle/wrapper/gradle-wrapper.properties.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # ubuntu-latest 预装 Android SDK，但不保证有 compileSdk 35 对应的 platform。
-      # 显式安装，避免 "Failed to find Platform SDK with path" 导致编译失败。
+      # ubuntu-latest ships an Android SDK but not necessarily compileSdk 35.
       - name: Install Android SDK 35
         shell: bash
         run: |
@@ -64,18 +63,17 @@ jobs:
           CF_R2_PUBLIC_BASE: ${{ secrets.CF_R2_PUBLIC_BASE }}
         run: gradle assembleDebug --no-daemon --stacktrace -PcfBase="$CF_R2_PUBLIC_BASE"
 
-      # 编译出来不等于产物可用：显式校验 APK 存在且非空
       - name: Verify APK artifact
         shell: bash
         run: |
           set -e
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           SZ=$(stat -c%s "$APK")
-          echo "产物: $APK ($SZ bytes)"
+          echo "Artifact: $APK ($SZ bytes)"
           test "$SZ" -gt 100000
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'AndroidManifest.xml'
-          echo "✅ classes.dex 与 AndroidManifest.xml 均在包内"
+          echo "classes.dex and AndroidManifest.xml present"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -84,116 +82,63 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-  # ============ 第二步：把编译产物与下载站托管到 Cloudflare ============
-  # 未配置 Cloudflare secrets 时整个 job 自动跳过，不影响上面的构建。
-  deploy-cloudflare:
+  # 2. On a v* tag, publish the Release automatically with the built-in GITHUB_TOKEN.
+#    The website / Cloudflare Pages project is a SEPARATE package and repo.
+  publish-release:
     needs: verify-and-build
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
           name: yueshen-kernel-debug
           path: dist
 
-      - name: Check Cloudflare secrets
-        id: cfg
+      - name: Publish GitHub Release
         shell: bash
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_R2_BUCKET: ${{ secrets.CF_R2_BUCKET }}
-        run: |
-          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ] || [ -z "$CF_R2_BUCKET" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "⚠️ 未配置 Cloudflare secrets，跳过托管（APK 仍可从 Actions Artifacts 下载）"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "✅ Cloudflare secrets 就绪"
-          fi
-
-      - name: Setup Node & Wrangler
-        if: steps.cfg.outputs.ready == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Wrangler
-        if: steps.cfg.outputs.ready == 'true'
-        run: npm i -g wrangler@3
-
-      # R2 存 APK、版本清单与清理规则；自定义域名绑定后国内可直连
-      - name: Upload to Cloudflare R2
-        if: steps.cfg.outputs.ready == 'true'
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_R2_BUCKET: ${{ secrets.CF_R2_BUCKET }}
-          CF_R2_PUBLIC_BASE: ${{ secrets.CF_R2_PUBLIC_BASE }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -e
           APK=$(ls dist/*.apk | head -1)
-          VER=$(python3 -c "import json;print(json.load(open('update/update.json'))['version'])")
-          NAME="yueshen-kernel-v${VER}.apk"
-          BASE="${CF_R2_PUBLIC_BASE:-}"
-          # R2 上的清单把 apk 指向 Cloudflare 公开域，App 读它就能直接下载，不必再走 GitHub 代理
-          python3 - "$VER" "$NAME" "$BASE" <<'PY'
-          import json, sys, pathlib
-          ver, name, base = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/')
-          d = json.loads(pathlib.Path('update/update.json').read_text(encoding='utf-8'))
-          if base:
-              d['apk'] = f'{base}/releases/v{ver}/{name}'
-              d['cfBase'] = base
-          pathlib.Path('cf-update.json').write_text(
-              json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-          print('CF 版清单 apk =', d['apk'])
-          PY
-          echo "上传 $NAME (版本 $VER)"
-          wrangler r2 object put "${CF_R2_BUCKET}/releases/v${VER}/${NAME}" --file="$APK"
-          wrangler r2 object put "${CF_R2_BUCKET}/update.json" --file=cf-update.json
-          wrangler r2 object put "${CF_R2_BUCKET}/clean-rules.json" --file=update/clean-rules.json
-          echo "✅ R2 已托管：releases/v${VER}/${NAME}、update.json、clean-rules.json"
+          NAME="yueshen-kernel-${TAG}.apk"
+          cp "$APK" "$NAME"
+          echo "Publishing $NAME ($(stat -c%s "$NAME") bytes) to Release $TAG"
+          # Filename must match the apk field of update/update.json, or the mirror pulls 404.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$NAME" --clobber
+          else
+            gh release create "$TAG" "$NAME" --title "YueShen Kernel ${TAG}" --generate-notes
+          fi
+          gh release view "$TAG" --json tagName,assets --jq '.tagName + " - assets: " + (.assets|length|tostring)'
 
-      # Pages 托管下载页（把版本与下载地址注入静态 HTML）
-      - name: Build download site
-        if: steps.cfg.outputs.ready == 'true'
+      # Notify the mirror immediately instead of waiting for the 30-minute cron.
+      - name: Trigger mirror sync
         shell: bash
         env:
-          CF_R2_PUBLIC_BASE: ${{ secrets.CF_R2_PUBLIC_BASE }}
-          CF_PAGES_URL: ${{ secrets.CF_PAGES_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          PAGES_BASE: ${{ secrets.CF_PAGES_URL }}
+          SYNC_KEY: ${{ secrets.CF_SYNC_KEY }}
         run: |
           set -e
-          mkdir -p site
-          cp cloudflare/index.html site/index.html
-          cp cloudflare/simulator.html site/simulator.html
-          VER=$(python3 -c "import json;print(json.load(open('update/update.json'))['version'])")
-          BASE="${CF_R2_PUBLIC_BASE:-$CF_PAGES_URL}"
-          python3 - "$VER" "$BASE" <<'PY'
-          import sys, pathlib
-          ver, base = sys.argv[1], (sys.argv[2] or '').rstrip('/')
-          p = pathlib.Path('site/index.html')
-          s = p.read_text(encoding='utf-8')
-          s = s.replace('__VERSION__', ver)
-          s = s.replace('__APK_URL__', f'{base}/releases/v{ver}/yueshen-kernel-v{ver}.apk' if base else '')
-          s = s.replace('__BASE__', base)
-          p.write_text(s, encoding='utf-8')
-          print('下载页已注入版本', ver, '源', base or '(未配置公开域名)')
-          PY
-
-      - name: Deploy to Cloudflare Pages
-        if: steps.cfg.outputs.ready == 'true'
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
-        run: |
-          set -e
-          PROJECT="${CF_PAGES_PROJECT:-yueshen-kernel}"
-          wrangler pages deploy site --project-name="$PROJECT" --branch=main
-          echo "✅ Pages 已部署：$PROJECT"
+          if [ -z "$PAGES_BASE" ]; then
+            echo "CF_PAGES_URL not set, skipping immediate sync (Cron Worker pulls every 30 min)"
+            exit 0
+          fi
+          # Wait until the release asset is visible through the API, at most 60 seconds.
+          for i in $(seq 1 12); do
+            N=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.assets|length' 2>/dev/null || echo 0)
+            [ "$N" -gt 0 ] && break
+            sleep 5
+          done
+          BASE="${PAGES_BASE%/}"
+          H=()
+          [ -n "$SYNC_KEY" ] && H=(-H "X-YS-Console-Key: $SYNC_KEY")
+          echo "Triggering $BASE/api/sync"
+          curl -fsS --max-time 180 "${H[@]}" "$BASE/api/sync" || echo "Immediate sync failed; Cron Worker will retry"

@@ -1,7 +1,7 @@
-# GitHub 官方 Dependabot 配置：https://docs.github.com/en/code-security/dependabot
+# GitHub official Dependabot config: https://docs.github.com/en/code-security/dependabot
 version: 2
 updates:
-  # 只跟踪 GitHub Actions 版本；本工程无第三方 Gradle / npm 依赖
+  # Track GitHub Actions versions only; no third-party Gradle / npm dependencies
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

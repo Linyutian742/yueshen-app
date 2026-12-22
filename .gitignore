@@ -9,21 +9,21 @@ local.properties
 captures/
 .externalNativeBuild/
 
-# 构建产物与签名材料（绝不提交）
+# Build outputs and signing material (never commit)
 *.apk
 *.aab
 *.jks
 *.keystore
 keystore.properties
 
-# 系统 / 编辑器
+# OS / editor files
 .DS_Store
 Thumbs.db
 *.swp
 .vscode/
 
-# 日志
+# Logs
 *.log
 
-# Windows 批处理 / 本地工具（一律不进仓库）
+# Windows batch / local tools (never committed)
 *.bat

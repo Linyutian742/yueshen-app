@@ -6,34 +6,57 @@
     {
       "id": "app_cache",
       "title": "应用缓存",
-      "desc": "本应用与 WebView 产生的缓存",
+      "desc": "按分类、白名单、逐项确认的方式工作；规则以 JSON 下发更新，改仓库配置即可生效，不必重新发版",
       "level": "safe",
-      "dirs": ["@cache", "@files/cache"],
-      "suffix": [".tmp", ".cache"]
+      "dirs": [
+        "@cache",
+        "@files/cache"
+      ],
+      "suffix": [
+        ".tmp",
+        ".cache"
+      ]
     },
     {
       "id": "apk_residue",
       "title": "安装包残留",
-      "desc": "下载目录里的临时安装包碎片",
+      "desc": "按分类、白名单、逐项确认的方式工作；规则以 JSON 下发更新，改仓库配置即可生效，不必重新发版",
       "level": "careful",
-      "dirs": ["@files/Download"],
-      "suffix": [".apk.tmp", ".download", ".part"]
+      "dirs": [
+        "@files/Download"
+      ],
+      "suffix": [
+        ".apk.tmp",
+        ".download",
+        ".part"
+      ]
     },
     {
       "id": "sh_temp",
       "title": "脚本临时文件",
-      "desc": "脚本执行留下的临时输出",
+      "desc": "按分类、白名单、逐项确认的方式工作；规则以 JSON 下发更新，改仓库配置即可生效，不必重新发版",
       "level": "careful",
-      "dirs": ["@files/tmp", "/data/local/tmp"],
-      "suffix": [".tmp", ".out", ".bak"]
+      "dirs": [
+        "@files/tmp",
+        "/data/local/tmp"
+      ],
+      "suffix": [
+        ".tmp",
+        ".out",
+        ".bak"
+      ]
     },
     {
       "id": "log_files",
       "title": "日志文件",
-      "desc": "本应用运行日志与崩溃记录",
+      "desc": "按分类、白名单、逐项确认的方式工作；规则以 JSON 下发更新，改仓库配置即可生效，不必重新发版",
       "level": "safe",
-      "dirs": ["@files"],
-      "suffix": [".log"]
+      "dirs": [
+        "@files"
+      ],
+      "suffix": [
+        ".log"
+      ]
     }
   ]
 }

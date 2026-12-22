@@ -14,15 +14,15 @@ android {
         versionName '1.0.0'
         resConfigs 'zh'
 
-        // ===== 更新源：改成你自己的 GitHub 仓库后，App 内的检查更新就指向它 =====
-        // 仓库里需有 update/update.json，APK 放在该仓库的 Releases 附件里
+        // ===== Update source: point these at your own GitHub repo =====
+        // The repo needs update/update.json; the APK is a Release asset
         buildConfigField 'String', 'UPDATE_OWNER', '"Linyutian742"'
         buildConfigField 'String', 'UPDATE_REPO', '"yueshen-app"'
         buildConfigField 'String', 'UPDATE_BRANCH', '"main"'
         buildConfigField 'String', 'UPDATE_VERSION', '"1.0.0"'
         buildConfigField 'int', 'UPDATE_VERSION_CODE', '1'
-        // Cloudflare R2/Pages 公开域名（可空）。填了就作为首选直连更新源，国内可直连；
-        // 为空则完全沿用 GitHub + 国内镜像链路。也可用 gradle -PcfBase=https://dl.example.com 覆盖
+        // Cloudflare R2/Pages public domain (optional). Used as the first direct source;
+        // blank keeps the GitHub + CN mirror chain. Override with gradle -PcfBase=https://dl.example.com
         buildConfigField 'String', 'UPDATE_CF_BASE', '"' + (project.findProperty('cfBase') ?: '') + '"'
     }
 
@@ -43,6 +43,6 @@ android {
     }
 }
 
-// 零第三方依赖：界面为 assets 内的本地 HTML/CSS/JS，能力全部由 Android 原生 API 桥接提供
+// Zero third-party deps: local HTML/CSS/JS assets, capabilities bridged to native Android APIs
 dependencies {
 }

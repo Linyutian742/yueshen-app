@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔒 报告安全漏洞（请勿公开提交）
+  - name: Security vulnerability (private report)
     url: https://github.com/Linyutian742/yueshen-app/security/advisories/new
-    about: 漏洞请走私下报告，见仓库根目录 SECURITY.md
-  - name: 📖 构建与排障文档
+    about: Report security issues privately, never in a public issue.
+  - name: Documentation
     url: https://github.com/Linyutian742/yueshen-app#readme
-    about: 编译、Root 授权后排障、Cloudflare 托管说明
-  - name: 💬 讨论区
+    about: Build, update pipeline and deployment docs are in the README.
+  - name: Questions and discussions
     url: https://github.com/Linyutian742/yueshen-app/discussions
-    about: 使用交流、想法讨论（需仓库开启 Discussions）
+    about: Ask questions or discuss ideas here.

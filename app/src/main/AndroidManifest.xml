@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 通知：风险拦截、扫描结果与防护提醒 -->
+    <!-- Notifications: risk blocks, scan results, protection alerts -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 应用列表可见性（对应原型「由清单 queries / QUERY_ALL_PACKAGES 声明」） -->
+    <!-- App list visibility (queries / QUERY_ALL_PACKAGES) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <intent>
@@ -13,15 +13,15 @@
             <action android:name="android.settings.MANAGE_UNKNOWN_APP_SOURCES" />
         </intent>
     </queries>
-    <!-- 悬浮窗 -->
+    <!-- Overlay -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- 电池优化白名单 -->
+    <!-- Battery optimization allowlist -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- 前台服务（安全屋） -->
+    <!-- Foreground service (Safe House) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- 网络检测 / 附近 WiFi -->
+    <!-- Network check / nearby WiFi -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -30,10 +30,10 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- 定时扫描 / 开机自启 -->
+    <!-- Scheduled scan / boot start -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- 安装包签名校验（广播接收） -->
+    <!-- APK signature check (broadcast receiver) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
@@ -56,7 +56,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 无障碍：识别恶意弹窗、自动跳过广告（核心能力） -->
+        <!-- Accessibility: detect malicious dialogs, skip ads (core capability) -->
         <service
             android:name=".GuardAccessibilityService"
             android:exported="true"
@@ -70,17 +70,17 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- 安全屋前台服务：持续守护计时 + 摇一摇紧急制动 -->
+        <!-- Safe House foreground service: uptime tracking + shake-to-brake -->
         <service
             android:name=".SafeHouseService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="设备安全防护与摇一摇紧急制动" />
+                android:value="Device protection and shake-to-brake" />
         </service>
 
-        <!-- 安装事件：校验安装包签名并拦截静默安装风险 -->
+        <!-- Install events: verify APK signatures and block silent installs -->
         <receiver
             android:name=".PackageEventReceiver"
             android:exported="true">
@@ -91,7 +91,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 更新包下载完成：打开系统安装确认页 -->
+        <!-- Update download complete: open the system install dialog -->
         <receiver
             android:name=".UpdateDownloadReceiver"
             android:exported="false">
@@ -100,7 +100,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 后台每小时更新检测 -->
+        <!-- Hourly background update check -->
         <receiver
             android:name=".UpdateCheckReceiver"
             android:exported="false">
@@ -109,7 +109,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 定时扫描 / 开机后恢复计划 -->
+        <!-- Scheduled scan / restore schedule after boot -->
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />

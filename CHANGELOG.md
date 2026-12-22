@@ -1,14 +1,18 @@
-# 更新日志
+# Changelog
 
-## v1.0.1 (2026-12-13)
+All notable changes to this project are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 
-- 更新链路测试版本：验证检查更新、版本号比对、镜像切换与下载安装
-- 修复系统信息读取与中文乱码问题
+## [v1.0.1] - 2026-12-13
+### Added
+- Update pipeline test build: verifies version comparison, mirror failover and download/install.
+- CI publishes a Release automatically on a `v*` tag and notifies the Cloudflare mirror.
+- Official Cloudflare Pages project layout with `wrangler.jsonc`, `public/`, `functions/` and a Cron Worker.
 
-## v1.0.0 (2026-12-13)
+### Fixed
+- Device info reading and text encoding issues on the WebView bridge.
 
-- 首个可构建版本：一比一复刻原型界面，6 项权限真实检测、本地规则扫描、无障碍护盾、安全屋、隐私保险箱、安全日志、扫描设置
-- 更新源改为 GitHub（Releases + `update/update.json`）
-- 检测不到 GitHub 官方源时自动探测并切换国内镜像
-- 下载完成打开系统安装确认页，支持 `sha256` 校验
-- GitHub Actions 自动构建与更新配置一致性校验
+## [v1.0.0] - 2026-12-11
+### Added
+- Native Android security shell with 12 screens, 30 Java classes and 48 capability bridges.
+- Virus/SH script scan, downloadable clean rules, Safe House, anti-ransomware, read-only snapshots, private vault.
+- GitHub update source with full CN mirror probing, SHA-256 verification and system install confirmation.
