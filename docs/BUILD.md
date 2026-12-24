@@ -39,7 +39,7 @@ Both run as the first steps of `.github/workflows/android.yml`.
 
 ## Update source
 
-`app/build.gradle` defines `UPDATE_OWNER`, `UPDATE_REPO`, `UPDATE_BRANCH`, `UPDATE_VERSION`, `UPDATE_VERSION_CODE` and `UPDATE_CF_BASE`. Pass a Cloudflare public domain with `-PcfBase=...`; when set it becomes the APP preferred direct source. All other sources (GitHub official + CN mirrors) are still probed.
+`app/build.gradle` defines `UPDATE_OWNER`, `UPDATE_REPO`, `UPDATE_BRANCH`, `UPDATE_VERSION`, `UPDATE_VERSION_CODE` and `UPDATE_CF_BASE`. The official website `https://yueshen.dpdns.org` is already the default `UPDATE_CF_BASE` (override with `-PcfBase=`); it is the APP preferred direct source. All other sources (GitHub official + CN mirrors) are still probed.
 
 ## Install
 

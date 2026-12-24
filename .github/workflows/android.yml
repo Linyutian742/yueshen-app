@@ -127,9 +127,9 @@ jobs:
           SYNC_KEY: ${{ secrets.CF_SYNC_KEY }}
         run: |
           set -e
+          # Official website https://yueshen.dpdns.org is the default even if the secret is blank.
           if [ -z "$PAGES_BASE" ]; then
-            echo "CF_PAGES_URL not set, skipping immediate sync (Cron Worker pulls every 30 min)"
-            exit 0
+            PAGES_BASE="https://yueshen.dpdns.org"
           fi
           # Wait until the release asset is visible through the API, at most 60 seconds.
           for i in $(seq 1 12); do

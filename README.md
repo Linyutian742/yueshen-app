@@ -58,7 +58,7 @@ buildConfigField 'String', 'UPDATE_BRANCH',  '"main"'
 buildConfigField 'String', 'UPDATE_VERSION', '"1.0.0"'
 ```
 
-`UPDATE_CF_BASE` comes from `-PcfBase=` (or `CF_R2_PUBLIC_BASE`) and, when set, is the first direct source. The APP reads `https://raw.githubusercontent.com/Linyutian742/yueshen-app/main/update/update.json` (or the Cloudflare mirror) and compares `version` / `versionCode` with the version compiled into the APK.
+`UPDATE_CF_BASE` defaults to the official website `https://yueshen.dpdns.org` (override with `-PcfBase=` / `CF_R2_PUBLIC_BASE`) and is the APP first direct source. The APP reads `https://raw.githubusercontent.com/Linyutian742/yueshen-app/main/update/update.json` (or the Cloudflare mirror) and compares `version` / `versionCode` with the version compiled into the APK.
 
 `update/update.json` is the server-side manifest (`version`, `versionCode`, `apk`, `sha256`, `changelog`, `publishedAt`, `mirrors`). `update/clean-rules.json` is the downloadable clean rules. Both must be pushed to `main`.
 
