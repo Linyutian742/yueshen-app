@@ -38,7 +38,7 @@ jobs:
 
       # Installs Gradle 8.9 from gradle/wrapper/gradle-wrapper.properties.
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       # ubuntu-latest ships an Android SDK but not necessarily compileSdk 35.
       - name: Install Android SDK 35
