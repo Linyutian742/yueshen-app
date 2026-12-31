@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
     static volatile MainActivity current;
     /** 首次 resume 由前端 boot 负责检测，之后每次回到前台再触发一次。 */
     private boolean firstResume = true;
+    /** 进程级缓存内联 HTML：冷启动只读一次 assets，二次打开 Activity 零 IO、零字符串拼接。 */
+    private static volatile String cachedHtml = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,7 +53,9 @@ public class MainActivity extends Activity {
         // 直接 loadUrl(file:///android_asset/index.html) 时，外部 .js/.css 会被 WebView
         // 按 Latin-1 解码，中文全部变乱码，且外部脚本里的中文常量与桥接字符串不一致。
         try {
-            web.loadDataWithBaseURL("file:///android_asset/", buildHtml(),
+            String html = cachedHtml;
+            if (html == null) { html = buildHtml(); cachedHtml = html; }
+            web.loadDataWithBaseURL("file:///android_asset/", html,
                     "text/html", "UTF-8", null);
         } catch (Exception e) {
             // 不退回 loadUrl(file:///android_asset/index.html)：那条路径仍会让外部脚本乱码
@@ -62,9 +66,13 @@ public class MainActivity extends Activity {
         }
 
         current = this;
-        Notify.ensureChannel(this);
-        Scheduler.apply(this);
-        Scheduler.applyHourlyUpdateCheck(this);
+        // 通知渠道 / 定时扫描 / 后台每小时更新检测都是 AlarmManager 与系统服务调用，
+        // 放在 onCreate 主线程会拖慢首帧。全部挪到单条后台线程，界面先出。
+        new Thread(() -> {
+            try { Notify.ensureChannel(MainActivity.this); } catch (Exception ignored) {}
+            try { Scheduler.apply(MainActivity.this); } catch (Exception ignored) {}
+            try { Scheduler.applyHourlyUpdateCheck(MainActivity.this); } catch (Exception ignored) {}
+        }, "ys-boot-init").start();
 
         shakeReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { emit("YS._event('shake')"); }
@@ -92,8 +100,8 @@ public class MainActivity extends Activity {
         String html = readAsset("index.html");
         html = html.replace("<link rel=\"stylesheet\" href=\"style.css\">",
                 "<style>\n" + readAsset("style.css") + "\n</style>");
-        String[] scripts = {"icons.js", "app.js", "logic.js"};
-        for (String name : scripts) {
+        String[] names = {"icons.js", "app.js", "logic.js"};
+        for (String name : names) {
             html = html.replace("<script src=\"" + name + "\"></script>",
                     "<script>\n" + readAsset(name) + "\n</script>");
         }

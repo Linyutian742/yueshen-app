@@ -25,7 +25,12 @@
     {id:'battery',name:'电池守护',desc:'监控异常耗电与充电安全',size:'1.2MB',tag:'',rating:'4.5'},
     {id:'game',name:'游戏模式',desc:'游戏免打扰、网络与性能优先',size:'2.0MB',tag:'',rating:'4.7'}
   ];
-  var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootItems:true,
+  var SHAKE_OPTS = [
+['super','超级灵敏','摇一下就触发','vibration',0,11],
+['normal','中等灵敏（默认）','猛摇 5 秒以上触发','shield',5000,13],
+['strict','最不灵敏','疯狂猛烈摇动 30 秒以上触发','lock',30000,16]
+];
+var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootItems:true,
     scheduled:true,scheduleTime:'09:00',wifiOnly:true,rootDeep:false,notifyScan:true,notifyBlock:true};
   var WIFI = [
     {ssid:'YS-Guest-2.4G',bssid:'',level:'-42 dBm',security:'WPA2',risk:'safe',note:'加密方式安全'},
@@ -42,7 +47,7 @@
   }
   S.mock = {
     setupDone:false, perms:PERMS, shield:'normal', plugins:['shield'], score:86,
-    risks:RISKS.slice(), wifiPerm:false, wifi:WIFI, settings:Object.assign({},SETTINGS),
+    risks:RISKS.slice(), wifiPerm:false, wifi:WIFI, shakeMode:'normal', settings:Object.assign({},SETTINGS),
     vault:[], house:houseDefault(),
     logs:[
       {time:'09:12',type:'权限',text:'权限初始化完成'},
@@ -88,8 +93,11 @@
         resolution:'1080 × 2400 px',battery:'76%',network:'WiFi',model:'演示设备 · Android 14',language:'中文'};
       case 'clearCache': return {ok:true,freed:2437120,text:'2.3 MB'};
       case 'getNetwork': return {wifiPerm:M.wifiPerm,type:'WiFi',bandwidth:'86 Mbps（估算）',rtt:'28 ms',online:'已联网'};
-      case 'requestWifi': M.wifiPerm=true; return {ok:true,requested:true};
-      case 'scanWifi': return {permitted:M.wifiPerm,list:M.wifiPerm?M.wifi.slice():[]};
+      case 'requestWifi': M.wifiPerm=true; return {ok:true,requested:true,locationOn:true,hint:''};
+      case 'scanWifi': return {ok:M.wifiPerm,permitted:M.wifiPerm,list:M.wifiPerm?M.wifi.slice():[],
+        wifiOn:true,locationOn:true,scanStarted:true,throttled:false,cached:false,
+        count:M.wifiPerm?M.wifi.length:0,
+        reason:M.wifiPerm?('扫描完成，共 '+M.wifi.length+' 个热点'):'未获得「附近设备 / 精确位置」权限，请先申请'};
       case 'getHouse': return Object.assign({},M.house);
       case 'startHouse': M.house.running=true; M.house.startMs=Date.now(); return {ok:true,running:true};
       case 'stopHouse': M.house.running=false; M.house.startMs=0; return {ok:true,stopped:true};
@@ -115,6 +123,12 @@
         return {ok:true,name:'演示文件'};
       case 'vaultDelete': M.vault=M.vault.filter(function(f){return f.id!==a.id;}); return {ok:true};
       case 'vaultExport': return {ok:true,path:'Android/data/cn.yueshen.kernel/files/Download/演示文件'};
+      case 'getShakeMode': return {mode:M.shakeMode,label:SHAKE_OPTS.filter(function(o){return o[0]===M.shakeMode;})[0][1],
+        desc:SHAKE_OPTS.filter(function(o){return o[0]===M.shakeMode;})[0][2],
+        holdMs:SHAKE_OPTS.filter(function(o){return o[0]===M.shakeMode;})[0][4],
+        profiles:SHAKE_OPTS.map(function(o){return {key:o[0],label:o[1],desc:o[2],holdMs:o[4],threshold:o[5]};})};
+      case 'setShakeMode': M.shakeMode=SHAKE_OPTS.filter(function(o){return o[0]===a.mode;})[0]?a.mode:'normal';
+        return {ok:true,mode:M.shakeMode};
       case 'getSettings': return {settings:Object.assign({},M.settings)};
       case 'saveSettings': M.settings=Object.assign({},a.settings); return {ok:true,saved:true};
       case 'resetSettings': M.settings=Object.assign({},SETTINGS); return {ok:true,settings:M.settings};
@@ -221,9 +235,24 @@
         }).join('') + (A.S.data.home ? '' : ''),
       actions:[{label:'关闭',act:'cancel',style:'ghost'}]};
   };
+  DLG['shake-mode'] = function () {
+    var cur = (A.S.data.shake || {}).mode || 'normal';
+    return {title:'摇一摇灵敏度', icon:'vibration', left:true,
+      body:'<div class="muted" style="margin-bottom:12px;text-align:center">仅影响安全屋的紧急制动触发条件</div>' +
+        (function(list){
+          return list.map(function (o) {
+            return '<div class="opt '+(cur===o.key?'on':'')+'" data-act="shake-pick" data-v="'+o.key+'">' +
+              '<div class="opt-ic">'+A.ic('vibration','lg')+'</div><div>' +
+              '<div class="opt-title">'+A.esc(o.label)+'</div>' +
+              '<div class="opt-desc">'+A.esc(o.desc)+'</div></div></div>';
+          }).join('');
+        })((A.S.data.shake||{}).profiles || SHAKE_OPTS.map(function(o){
+          return {key:o[0],label:o[1],desc:o[2]};})),
+      actions:[{label:'关闭',act:'cancel',style:'ghost'}]};
+  };
   DLG.uninstall = function (d) {
     return {title:'确认卸载', icon:'delete_forever', danger:true,
-      body:'卸载后将清除该风险项及其残留文件，是否继续？<br><span class="muted">'+A.esc(d.title||'')+'</span>' +
+      body:'将打开系统卸载确认页。卸载应用可能影响系统功能或丢失数据，请确认这是你要移除的软件。<br><span class="muted">'+A.esc(d.title||'')+'</span>' +
         '<br><span class="muted">'+(A.NATIVE?'将打开系统卸载确认页，由你最终确认':'演示环境下仅移除本条记录')+'</span>',
       actions:[{label:'取消',act:'cancel',style:'ghost'},{label:'立即卸载',act:'uninstall_confirm',style:'danger'}]};
   };
@@ -237,7 +266,7 @@
     return {title:'申请 WiFi 检测权限', icon:'wifi_lock', left:true,
       body:'<div class="muted" style="margin-bottom:10px">用于读取网络状态、扫描周边热点</div>' +
         '<div class="card flat" style="text-align:left"><b>Android 原生 App 需要申请：</b><br>' +
-        '· 附近设备（NEARBY_WIFI_DEVICES）<br>· 精确位置（ACCESS_FINE_LOCATION，系统强制要求）<br>· 网络状态（ACCESS_WIFI_STATE）</div>' +
+        '· 附近设备（NEARBY_WIFI_DEVICES）<br>· 精确位置（ACCESS_FINE_LOCATION，系统强制要求）<br>· 网络状态（ACCESS_WIFI_STATE）<br>· 系统定位服务开关需保持开启（多数 ROM 强制要求）</div>' +
         '<div class="muted" style="text-align:left;margin-top:10px">' +
         (A.NATIVE ? '点击「立即申请」将弹出系统权限框；授权后可真实扫描周边热点。' :
           '网页无法弹出系统权限框，也无法读取 WiFi 列表。点「演示授权」只记录一个界面状态，用于走通后续流程。')+'</div>',
@@ -558,6 +587,11 @@
       }); break;
       case 'uninstall': A.openDlg('uninstall', {pkg:pkg,title:title}); break;
       case 'shield-mode': A.openDlg('shield-mode'); break;
+      case 'shake-mode': A.openDlg('shake-mode'); break;
+      case 'shake-pick': A.call('setShakeMode', {mode:v}).then(function (r) {
+        A.closeDlg();
+        A.toast('摇一摇灵敏度已切换'); A.load('house');
+      }); break;
       case 'shield-pick': A.call('setShield', {mode:v}).then(function (r) {
         if (!r.ok) { A.toast(r.error || '切换失败'); return; }
         A.closeDlg(); A.toast('安全护盾已切换'); A.load('home');
@@ -605,7 +639,7 @@
       case 'wifi-perm': A.openDlg('wifi-perm'); break;
       case 'scan-wifi': A.call('scanWifi').then(function (r) {
         S.data.wifi = r; A.render();
-        A.toast(r.permitted ? ('扫描到 '+(r.list||[]).length+' 个热点') : '需要先申请 WiFi 检测权限');
+        A.toast(r.permitted ? (r.reason||('扫描到 '+(r.list||[]).length+' 个热点')) : (r.reason||'需要先申请 WiFi 检测权限'));
       }); break;
       case 'house-start': A.call('startHouse').then(function (r) {
         A.toast(r && r.ok ? '安全屋已启动' : ('启动失败：' + ((r && r.error) || '未知原因')));

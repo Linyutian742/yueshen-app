@@ -20,6 +20,8 @@ public final class Store {
     public static final String KEY_LAST_SCAN = "last_scan";
     public static final String KEY_LAST_RISKS = "last_risks";
     public static final String KEY_WIFI_DEMO_GRANT = "wifi_demo_grant";
+    /** 摇一摇灵敏度：super / normal(默认) / strict，见 SafeHouseService.ShakeProfile。 */
+    public static final String KEY_SHAKE_MODE = "shake_mode";
 
     private Store() {}
 

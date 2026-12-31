@@ -162,8 +162,8 @@ window.YSAPP = (function () {
       card('', recent.length ? recent.map(function (r) {
         return R({icon:'bug_report', cls:(r.level==='high'?'red':r.level==='medium'?'amber':'gray'),
           title:r.title, sub:r.path,
-          tail:(r.level==='safe' ? '<span class="pill safe">安全</span>'
-            : '<button class="btn-xs gray" data-act="uninstall" data-pkg="'+esc(r.packageName)+'" data-title="'+esc(r.title)+'">卸载</button>')});
+          tail:pill(r.level) + (r.level==='high'
+            ? ' <button class="btn-xs gray" data-act="uninstall" data-pkg="'+esc(r.packageName)+'" data-title="'+esc(r.title)+'">卸载</button>' : '')});
       }).join('') : '<div class="empty">'+ic('radar')+'暂无扫描记录，点「立即扫描」开始</div>') +
       '<button class="btn primary" data-act="clear-risks">'+ic('delete_sweep','sm')+' 一键清理全部风险</button>' +
       '<div class="section-title">已保护项目</div>' +
@@ -173,6 +173,13 @@ window.YSAPP = (function () {
       '</div>';
   };
   LOAD.home = function () { return call('getHome').then(function (r) { S.data.home = r; }); };
+
+  /* 等级与文案严格对齐：只有 high 叫高危且提供卸载入口，medium/low 不引导卸载 */
+  function pill(lv) {
+    var cls = lv==='high'?'high':lv==='medium'?'medium':lv==='low'?'brand':'safe';
+    var txt = lv==='high'?'高危':lv==='medium'?'需留意':lv==='low'?'提示':'安全';
+    return '<span class="pill '+cls+'">'+txt+'</span>';
+  }
 
   /* ---------- 页面：查杀 ---------- */
   P.scan = function () {
@@ -197,9 +204,9 @@ window.YSAPP = (function () {
       card('', list.length ? list.map(function (x) {
         return R({icon:x.level==='safe'?'check_circle':'bug_report', cls:x.level==='high'?'red':x.level==='medium'?'amber':'gray',
           title:x.title, sub:x.path,
-          tail:'<span class="pill '+(x.level==='high'?'high':x.level==='medium'?'medium':'safe')+'">'+
-            (x.level==='high'?'高危':x.level==='medium'?'中危':'安全')+'</span>' +
-            (x.level==='safe'?'':' <button class="btn-xs gray" data-act="uninstall" data-pkg="'+esc(x.packageName)+'" data-title="'+esc(x.title)+'">卸载</button>')});
+          tail:pill(x.level) + (x.level==='high'
+            ? ' <button class="btn-xs gray" data-act="uninstall" data-pkg="'+esc(x.packageName)+'" data-title="'+esc(x.title)+'">卸载</button>' : '') +
+            (x.reason ? '<div class="muted" style="font-size:11px;margin-top:4px">'+esc(x.reason)+'</div>' : '')});
       }).join('') : '<div class="empty">'+ic('report_problem')+'当前分类下没有项目</div>') +
       '<button class="btn primary" data-act="clear-risks">'+ic('delete_sweep','sm')+' 一键清理全部风险</button>' +
       note(NATIVE ? '以上为本地规则对本机已安装应用的真实检测结果，不含商业病毒库。' :
@@ -278,15 +285,20 @@ window.YSAPP = (function () {
       note('带宽为 NetworkCapabilities 的估算值，往返时延为 ICMP 实测；不同系统可读取的字段不同。') +
       errNote(d) +
       '<div class="section-title">附近 WiFi <span class="tail" data-act="scan-wifi">'+(S.scanning?'扫描中…':'扫描附近 WiFi')+'</span></div>' +
+      (w && w.reason ? '<div class="card"><div class="card-title">'+ic('info','sm')+'扫描状态</div>' +
+        '<div class="muted">'+esc(w.reason)+'</div>' +
+        '<div class="muted" style="font-size:11px;margin-top:6px">'+
+          'WiFi 开关：'+(w.wifiOn?'已开启':'未开启')+' · 定位服务：'+(w.locationOn?'已开启':'未开启')+
+          (w.throttled?' · 系统节流（展示上次结果）':'')+'</div></div>' : '') +
       card('', wifiList.length ? wifiList.map(function (x) {
         return R({icon:'wifi', cls:x.risk==='high'?'red':x.risk==='warn'?'amber':'', title:x.ssid,
           sub:x.security+' · '+x.level+' · '+x.note,
           tail:'<span class="pill '+(x.risk==='high'?'high':x.risk==='warn'?'medium':'safe')+'">'+
             (x.risk==='high'?'高危':x.risk==='warn'?'谨慎':'安全')+'</span>'});
-      }).join('') : '<div class="empty">'+ic('radar')+(w && w.permitted ? '暂未扫描到热点，点上方「扫描附近 WiFi」' : '授权后开始扫描周边热点')+'</div>') +
-      '<button class="btn primary" data-act="scan-wifi">'+ic('radar','sm')+' 扫描附近 WiFi</button>' +
-      note(NATIVE ? (d.wifiPerm ? '热点列表来自 WifiManager 的真实扫描结果，评级依据加密方式。' :
-        '网页无法弹出系统权限框，也无法读取 WiFi 列表；本页需申请「附近设备 / 精确位置」权限。') :
+      }).join('') : '<div class="empty">'+ic('radar')+(w && w.permitted ? (w.reason||'暂未扫描到热点，点上方「扫描附近 WiFi」') : '授权后开始扫描周边热点')+'</div>') +
+      '<button class="btn primary" data-act="scan-wifi">'+ic('radar','sm')+(S.scanning?' 扫描中…':' 扫描附近 WiFi')+'</button>' +
+      note(NATIVE ? (d.wifiPerm ? '热点来自 WifiManager 的真实扫描；扫描是异步的，App 会等待系统 SCAN_RESULTS_AVAILABLE_ACTION 广播后再读取结果。' :
+        '需申请「附近设备 / 精确位置」权限，并保持系统定位服务开启。') :
         '网页无法读取 WiFi 列表与 SSID，这是浏览器安全限制；真机上需原生 App 申请「附近设备 / 精确位置」权限。以下热点评级为演示数据，不是对你周边网络的真实扫描。', 'warn', 'error_outline') +
       '</div>';
   };
@@ -314,7 +326,11 @@ window.YSAPP = (function () {
       '<div class="section-title">锁机病毒防护 <span class="tail" data-act="guard-info">防护详情</span></div>' +
       card('', R({icon:'admin_panel_settings', title:'无障碍/通知监听器风险', sub:'锁机病毒常靠这些权限强制霸屏',
             tail:'<span class="pill '+((S.data.locker||{}).count?'high':'safe')+'">'+((S.data.locker||{}).count||0)+' 个可疑服务</span>'}) +
-        R({icon:'vibration', title:'摇一摇紧急制动', sub:'被霸屏时用力摇动，立即进入紧急制动页', tail:''}) +
+        R({icon:'vibration', title:'摇一摇紧急制动', sub:'被霸屏时摇动手机进入紧急制动页',
+          tail:'<span class="pill brand">'+esc((S.data.shake||{}).label||'中等灵敏（默认）')+'</span>'}) +
+        R({icon:'tune', title:'摇一摇灵敏度',
+          sub:esc((S.data.shake||{}).desc||'猛摇 5 秒以上触发'),
+          tail:'<span class="tail" data-act="shake-mode">切换</span>'}) +
         '<button class="btn sm" data-act="locker-settings">打开系统设置关闭可疑权限</button>') +
       '<div class="section-title">反勒索与系统快照 <span class="tail" data-act="guard-info">查看备份位置</span></div>' +
       card('', R({icon:'warning_amber', title:'反勒索监视', sub:'短时间内大量文件改写即触发',
@@ -330,6 +346,11 @@ window.YSAPP = (function () {
       '</div>';
   };
   LOAD.house = function () {
+    // 灵敏度配置与页面主数据并行拉取，不额外串行等一次桥接往返
+    call('getShakeMode').then(function (m) {
+      S.data.shake = m || {};
+      if (S.page === 'house') render();
+    }).catch(function () {});
     return call('getHouse').then(function (r) { S.data.house = r; })
       .then(function () { return call('getLockerRisk'); })
       .then(function (r) { S.data.locker = r.locker || {}; })
@@ -585,16 +606,33 @@ window.YSAPP = (function () {
     toast: toast, onEvent: onEvent, tick: tick, clock: clock
   };
   A.boot = function () {
-    render();
+    // 首帧只渲染一次：等 getMe 回来直接画目标页，不再「权限页闪一下 → 切首页 → 再渲染」。
+    // 600ms 兜底防止桥接异常时白屏（WebView 背景色已设，正常路径 getMe 是几十毫秒）。
+    var painted = false;
+    function firstPaint(page) {
+      // 兜底已先画了权限页、随后 getMe 才回来时，必须切到正确的首页再画一次
+      if (painted && S.page === page) return;
+      painted = true;
+      S.page = page; S.tab = page; render();
+    }
+    var fallback = setTimeout(function () { firstPaint('perm'); }, 600);
     setInterval(tick, 1000);
     setInterval(function () {
+      if (document.hidden) return;   // 退到后台不做无谓的桥接与 ping 调用
       if (S.page === 'clean') load('clean');
       if (S.page === 'net') load('net');
       if (S.page === 'house') load('house');
     }, 30000);
     call('getMe').then(function (r) {
-      if (r.setupDone) { S.page = 'home'; S.tab = 'home'; render(); load('home'); }
-      else load('perm');
+      clearTimeout(fallback);
+      var page = (r && r.setupDone) ? 'home' : 'perm';
+      // 先拉数据再画首帧：LOAD.xxx 只取数不渲染，因此整段启动只做一次全页重绘
+      var f = LOAD[page];
+      Promise.resolve(f ? f() : null).then(
+        function () { firstPaint(page); },
+        function () { firstPaint(page); });
+    }).catch(function () {
+      clearTimeout(fallback); firstPaint('perm');
     });
     call('getRoot').then(function (r) { S.data.root = r; });
     // 先显示后台每小时检测缓存的结果，再静默全量检测一次（每次打开都检测）

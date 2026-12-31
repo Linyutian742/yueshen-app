@@ -6,6 +6,9 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.BroadcastReceiver;
+import android.content.pm.SigningInfo;
+import android.location.LocationManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -27,9 +30,18 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Locale;
 import java.util.Set;
+import java.security.MessageDigest;
 
 /** 全部为 Android 原生 API 的真实读取与检测，不含任何模拟数据。 */
 public final class ScanEngine {
@@ -47,15 +59,33 @@ public final class ScanEngine {
         return enabled != null && (enabled.contains(expected) || enabled.contains(c.getPackageName()));
     }
 
-    public static boolean wifiPerm(Context c) {
-        if (Build.VERSION.SDK_INT >= 33) {
-            return c.checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES")
-                    == PackageManager.PERMISSION_GRANTED
-                    || c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                    == PackageManager.PERMISSION_GRANTED;
-        }
+    public static boolean nearbyWifiPerm(Context c) {
+        return Build.VERSION.SDK_INT >= 33
+                && c.checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES")
+                   == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean fineLocationPerm(Context c) {
         return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Android 13+ 可用 NEARBY_WIFI_DEVICES；低版本或保守 ROM 仍需精确位置。 */
+    public static boolean wifiPerm(Context c) {
+        return nearbyWifiPerm(c) || fineLocationPerm(c);
+    }
+
+    /** 扫描结果在很多 ROM 上还要求定位服务开关打开。 */
+    public static boolean locationEnabled(Context c) {
+        try {
+            LocationManager lm = (LocationManager) c.getApplicationContext()
+                    .getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return false;
+            if (Build.VERSION.SDK_INT >= 28) return lm.isLocationEnabled();
+            return Settings.Secure.getInt(c.getContentResolver(),
+                    Settings.Secure.LOCATION_MODE, Settings.Secure.LOCATION_MODE_OFF)
+                    != Settings.Secure.LOCATION_MODE_OFF;
+        } catch (Exception e) { return false; }
     }
 
     /** 权限初始化页：6 项全部读系统真实状态。 */
@@ -232,26 +262,94 @@ public final class ScanEngine {
         return "—";
     }
 
-    /** 真实扫描周边热点（需 NEARBY_WIFI_DEVICES / 精确位置）。 */
-    public static JSONArray scanWifi(Context c) {
-        JSONArray a = new JSONArray();
-        if (!wifiPerm(c)) return a;
+    /** 真实扫描周边热点（需 NEARBY_WIFI_DEVICES / 精确位置 + 定位服务开启）。
+     *  WifiManager.startScan() 是异步的；旧版调用后立刻 getScanResults() 只能拿到上一次
+     *  的缓存（通常为空），且 Android 9+ 对 startScan 有节流限制。这里改为：
+     *  等 SCAN_RESULTS_AVAILABLE_ACTION 广播（带超时），失败时仍返回缓存结果与明确原因。 */
+    public static JSONObject scanWifi(Context c) {
+        JSONObject out = new JSONObject();
+        JSONArray list = new JSONArray();
         try {
-            WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-            if (wm == null || !wm.isWifiEnabled()) return a;
-            wm.startScan();
-            List<ScanResult> rs = wm.getScanResults();
-            if (rs == null) return a;
-            for (ScanResult r : rs) {
-                JSONObject o = new JSONObject();
-                String cap = r.capabilities == null ? "" : r.capabilities;
-                String security, level;
-                if (cap.contains("WPA3") || cap.contains("SAE")) { security = "WPA3"; level = "safe"; }
-                else if (cap.contains("WPA2")) { security = "WPA2"; level = "safe"; }
-                else if (cap.contains("WPA")) { security = "WPA"; level = "warn"; }
-                else if (cap.contains("WEP")) { security = "WEP"; level = "high"; }
-                else { security = "开放网络"; level = "high"; }
-                if (cap.contains("WPS")) level = "warn";
+            out.put("permitted", wifiPerm(c));
+            out.put("wifiOn", false);
+            out.put("locationOn", locationEnabled(c));
+            out.put("scanStarted", false);
+            out.put("throttled", false);
+            out.put("cached", false);
+            out.put("list", list);
+            out.put("reason", "");
+            out.put("count", 0);
+        } catch (Exception ignored) { return out; }
+
+        if (!wifiPerm(c)) { put(out, "reason", "未获得「附近设备 / 精确位置」权限，请先申请"); return out; }
+        WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wm == null) { put(out, "reason", "设备不提供 WiFi 服务"); return out; }
+        boolean wifiOn;
+        try { wifiOn = wm.isWifiEnabled(); } catch (Exception e) { wifiOn = false; }
+        put(out, "wifiOn", wifiOn);
+        if (!wifiOn) { put(out, "reason", "WiFi 开关未打开，请先在系统中开启 WiFi"); return out; }
+
+        boolean locOn = locationEnabled(c);
+        // Android 13+ 且声明 neverForLocation 时理论上不需要定位，但大量 ROM 仍要求开关打开。
+        // 不直接拦截，只在结果为空时把它作为明确原因返回。
+
+        List<ScanResult> cached = safeResults(wm);
+        boolean started = false;
+        try { started = wm.startScan(); } catch (Exception ignored) {}
+        put(out, "scanStarted", started);
+        if (!started) put(out, "throttled", true);
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        final BroadcastReceiver rx = new BroadcastReceiver() {
+            @Override public void onReceive(Context ctx, Intent i) {
+                if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(i.getAction())) latch.countDown();
+            }
+        };
+        try {
+            // 4 参重载把回调固定到主线程 Handler；系统广播无需 exported flag。
+            c.getApplicationContext().registerReceiver(rx,
+                    new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), null,
+                    new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Exception e) {
+            try {
+                c.getApplicationContext().registerReceiver(rx,
+                        new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
+            } catch (Exception ignored) {}
+        }
+        try { latch.await(6, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+        try { c.getApplicationContext().unregisterReceiver(rx); } catch (Exception ignored) {}
+
+        List<ScanResult> fresh = safeResults(wm);
+        List<ScanResult> rs = (fresh != null && !fresh.isEmpty()) ? fresh : cached;
+        if (rs == cached && rs != null) put(out, "cached", true);
+        if (rs == null || rs.isEmpty()) {
+            if (!locOn) put(out, "reason", "系统定位服务未开启：多数 Android 要求开启定位才能读取热点列表");
+            else if (!started) put(out, "reason", "扫描被系统节流（Android 限制短时间内重复扫描），请稍后再试");
+            else put(out, "reason", "本次未扫描到热点，可稍后重试或靠近路由器");
+            return out;
+        }
+        // 按 BSSID 去重 + 信号强度排序，避免同一热点多频段刷屏
+        Map<String, ScanResult> uniq = new HashMap<>();
+        for (ScanResult r : rs) {
+            String k = (r.BSSID == null ? "" : r.BSSID) + "|" + (r.SSID == null ? "" : r.SSID);
+            ScanResult old = uniq.get(k);
+            if (old == null || r.level > old.level) uniq.put(k, r);
+        }
+        List<ScanResult> sorted = new ArrayList<>(uniq.values());
+        Collections.sort(sorted, (x, y) -> Integer.compare(y.level, x.level));
+        int n = 0;
+        for (ScanResult r : sorted) {
+            if (n++ >= 30) break;
+            JSONObject o = new JSONObject();
+            String cap = r.capabilities == null ? "" : r.capabilities;
+            String security, level;
+            if (cap.contains("WPA3") || cap.contains("SAE")) { security = "WPA3"; level = "safe"; }
+            else if (cap.contains("WPA2")) { security = "WPA2"; level = "safe"; }
+            else if (cap.contains("WPA")) { security = "WPA"; level = "warn"; }
+            else if (cap.contains("WEP")) { security = "WEP"; level = "high"; }
+            else { security = "开放网络"; level = "high"; }
+            if (cap.contains("WPS")) level = "warn";
+            try {
                 o.put("ssid", r.SSID == null || r.SSID.isEmpty() ? "<隐藏 SSID>" : r.SSID);
                 o.put("bssid", r.BSSID == null ? "" : r.BSSID);
                 o.put("level", r.level + " dBm");
@@ -259,32 +357,49 @@ public final class ScanEngine {
                 o.put("risk", level);
                 o.put("note", level.equals("high") ? "不建议连接，存在被嗅探风险"
                         : level.equals("warn") ? "加密较弱，谨慎连接" : "加密方式安全");
-                a.put(o);
-            }
-        } catch (SecurityException e) {
-            return a;
-        } catch (Exception e) {
-            return a;
+            } catch (Exception ignored) {}
+            list.put(o);
         }
-        return a;
+        put(out, "count", list.length());
+        put(out, "reason", "扫描完成，共 " + list.length() + " 个热点" +
+                (!started ? "（系统节流，展示上次结果）" : ""));
+        put(out, "ok", true);
+        return out;
     }
 
-    /** 本地规则扫描：真实读应用列表、权限、来源、签名与设备状态。 */
+    private static List<ScanResult> safeResults(WifiManager wm) {
+        try { return wm.getScanResults(); } catch (SecurityException e) { return null; }
+        catch (Exception e) { return null; }
+    }
+
+    private static void put(JSONObject o, String k, Object v) {
+        try { o.put(k, v); } catch (Exception ignored) {}
+    }
+
+    /** 本地规则扫描：真实读应用列表、权限、来源、签名与设备状态。
+     *  误报抑制原则：敏感权限本身不构成风险；只有「不可信来源 / 可疑包名 / 非平台签名」
+     *  叠加敏感行为才升级为风险。厂商预装、正规商店安装、平台签名的应用一律跳过。 */
     public static JSONObject scanRisks(Context c) {
         JSONObject out = new JSONObject();
         JSONArray risks = new JSONArray();
         try {
             PackageManager pm = c.getPackageManager();
             List<PackageInfo> ps = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS);
-            int bootReceivers = 0;
-            Set<String> seen = new java.util.HashSet<>();
+            int bootReceivers = 0, trustedSkipped = 0, candidateCount = 0;
+            String platformSig = signerDigest(pm, "android");
+            Map<String, String> sigCache = new HashMap<>();
+            List<JSONObject> hits = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+
             for (PackageInfo p : ps) {
                 if (p.applicationInfo == null) continue;
-                boolean sys = (p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                int flags = p.applicationInfo.flags;
+                boolean sys = (flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                boolean updatedSys = (flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
                 String pkg = p.packageName;
                 String label = p.applicationInfo.loadLabel(pm).toString();
                 String[] perms = p.requestedPermissions;
-                java.util.Set<String> set = new java.util.HashSet<>();
+                Set<String> set = new HashSet<>();
                 if (perms != null) set.addAll(java.util.Arrays.asList(perms));
                 if (set.contains("android.permission.RECEIVE_BOOT_COMPLETED") && !sys) bootReceivers++;
                 if (sys || pkg.equals(c.getPackageName())) continue;
@@ -294,32 +409,59 @@ public final class ScanEngine {
                 if (installer.equals("null")) installer = "";
                 String path = p.applicationInfo.sourceDir == null ? "/data/app/" + pkg : p.applicationInfo.sourceDir;
 
-                // 规则 1：广告 / 推送 SDK 类包名
-                if (pkg.matches("(?i).*(adsdk|adplugin|ad\\.sdk|pushsdk|adservice|adcore|analytics|tracking).*")) {
-                    risks.put(risk("virus-" + pkg, "广告插件 · " + label, path, "virus", "high", pkg));
-                    seen.add(pkg);
-                }
-                // 规则 2：通讯录 + 开机自启 = 后台读取通讯录风险
-                else if (set.contains("android.permission.READ_CONTACTS")
-                        && set.contains("android.permission.RECEIVE_BOOT_COMPLETED")) {
-                    risks.put(risk("perm-" + pkg, "风险权限 · 后台读取通讯录", path, "permission", "high", pkg));
-                    seen.add(pkg);
-                }
-                // 规则 3：高危权限组合
-                else if (set.contains("android.permission.SYSTEM_ALERT_WINDOW")
+                // --- 可信判定：任一成立即视为可信，不因「installer 为空」或普通权限被误报 ---
+                boolean storeInstalled = trustedInstaller(installer);
+                boolean oemKnown = trustedPrefix(pkg);
+                String sig = sigCache.get(pkg);
+                if (sig == null) { sig = signerDigest(pm, pkg); sigCache.put(pkg, sig); }
+                boolean platformSigned = !platformSig.isEmpty() && platformSig.equals(sig);
+                boolean trusted = storeInstalled || oemKnown || platformSigned || updatedSys;
+                boolean unknownSource = installer.isEmpty() || installer.equals("unknown");
+                boolean suspicious = suspiciousPkg(pkg);
+                if (trusted) { trustedSkipped++; continue; }
+
+                candidateCount++;
+                boolean contactsBoot = set.contains("android.permission.READ_CONTACTS")
+                        && set.contains("android.permission.RECEIVE_BOOT_COMPLETED");
+                boolean sensitive = set.contains("android.permission.SYSTEM_ALERT_WINDOW")
                         || set.contains("android.permission.BIND_ACCESSIBILITY_SERVICE")
-                        || set.contains("android.permission.REQUEST_INSTALL_PACKAGES")) {
-                    risks.put(risk("perm-" + pkg, "高危权限组合 · " + label, path, "permission", "medium", pkg));
-                    seen.add(pkg);
+                        || set.contains("android.permission.REQUEST_INSTALL_PACKAGES");
+
+                JSONObject r = null;
+                // 规则 1：广告/追踪类命名 + 不可信 + 来源不明 → 高危
+                if (suspicious && unknownSource) {
+                    r = risk("virus-" + pkg, "可疑广告/追踪组件 · " + label, path,
+                            "virus", "high", pkg);
+                    put(r, "reason", "可疑包名且来源不明，未匹配平台/商店可信特征");
                 }
-                // 规则 4：来源不明的安装包
-                else if (installer.isEmpty() || installer.equals("unknown")) {
-                    risks.put(risk("src-" + pkg, "未知来源安装 · " + label, path, "virus", "medium", pkg));
-                    seen.add(pkg);
+                // 规则 1b：可疑命名但由商店安装 → 仅提示，不提示卸载
+                else if (suspicious && !storeInstalled) {
+                    r = risk("notice-" + pkg, "需留意 · 含 SDK 特征 " + label, path,
+                            "permission", "low", pkg);
+                    put(r, "reason", "包名含广告/统计 SDK 特征，但安装来源可信，仅作提示");
                 }
-                if (seen.size() >= 12) break;
+                // 规则 2：通讯录 + 开机自启 + 不可信来源 → 中危
+                else if (contactsBoot && (unknownSource || suspicious)) {
+                    r = risk("perm-" + pkg, "风险权限 · 后台读取通讯录 " + label, path,
+                            "permission", "medium", pkg);
+                    put(r, "reason", "同时申请通讯录与开机自启，且安装来源不可信");
+                }
+                // 规则 3：敏感权限 + 来源不明 → 仅「提示」，不再使用旧版的高危组合标题
+                else if (sensitive && unknownSource) {
+                    r = risk("notice-" + pkg, "提示 · 含敏感权限 " + label, path,
+                            "permission", "low", pkg);
+                    put(r, "reason", "申请悬浮窗/无障碍/安装未知应用属常见能力，仅因来源未知提示");
+                }
+                // 规则 4：仅来源未知、无任何敏感行为 → 不报（旧版最大误报源）
+                if (r != null) { seen.add(pkg); hits.add(r); }
             }
-            // 安全项（真实已扫描、未命中规则的应用）
+
+            // 按等级与包名排序取前 12 条，不再「按安装顺序凑满 12 条」
+            Collections.sort(hits, Comparator.comparingInt((JSONObject x) -> rank(x.optString("level"))).reversed()
+                    .thenComparing(x -> x.optString("packageName")));
+            for (int i = 0; i < hits.size() && i < 12; i++) risks.put(hits.get(i));
+
+            // 安全项（真实已扫描、未命中任何规则的应用），同屏展示
             int safe = 0;
             for (PackageInfo p : ps) {
                 if (p.applicationInfo == null) continue;
@@ -349,7 +491,6 @@ public final class ScanEngine {
             protectedItems.put(protectedItem("开机自启项", bootReceivers == 0
                     ? "无异常自启应用" : bootReceivers + " 个应用含自启接收器", bootReceivers == 0));
 
-            // Root 深度扫描：仅在已获 su 授权且开关打开时，用只读系统命令做系统级检查
             JSONObject st = Store.settings(c);
             boolean deep = st.optBoolean("rootDeep", false) && rootStatus(c).optBoolean("rooted", false);
             if (deep) {
@@ -377,6 +518,8 @@ public final class ScanEngine {
             out.put("highCount", high);
             out.put("mediumCount", medium);
             out.put("scannedCount", ps.size());
+            out.put("trustedSkipped", trustedSkipped);
+            out.put("candidateCount", candidateCount);
             out.put("protected", protectedItems);
             Store.putS(c, Store.KEY_LAST_SCAN, out.optString("date") + " " + out.optString("time"));
             Store.putS(c, Store.KEY_LAST_RISKS, risks.toString());
@@ -384,6 +527,75 @@ public final class ScanEngine {
             try { out.put("error", e.getMessage()); } catch (Exception ignored) {}
         }
         return out;
+    }
+
+    private static int rank(String level) {
+        if ("high".equals(level)) return 3;
+        if ("medium".equals(level)) return 2;
+        if ("low".equals(level)) return 1;
+        return 0;
+    }
+
+    /* ============ 误报抑制：可信来源 / 平台签名 / 厂商与机构白名单 ============ */
+
+    /** 应用商店与系统安装器：由这些来源安装的应用不因「installer 为空与否」被判风险。 */
+    private static final Set<String> TRUSTED_INSTALLERS = new HashSet<>(java.util.Arrays.asList(
+            "com.android.vending", "com.google.android.packageinstaller", "com.android.packageinstaller",
+            "com.oppo.market", "com.heytap.market", "com.coloros.appmanager",
+            "com.bbk.appstore", "com.vivo.appstore", "com.huawei.appmarket",
+            "com.xiaomi.market", "com.miui.securitycenter", "com.samsung.apps",
+            "com.tencent.android.qqdownloader", "com.baidu.appsearch", "com.qihoo.appstore",
+            "com.meizu.mstore", "com.honor.appmarket", "com.android.settings"));
+
+    /** OEM 预装、平台组件与机构类包名前缀：即使 installer 为空也不是「来路不明」。 */
+    private static final String[] TRUSTED_PKG_PREFIXES = {
+            "com.android.", "android", "com.google.android.", "com.oppo.", "com.coloros.",
+            "com.heytap.", "com.oplus.", "com.vivo.", "com.bbk.", "com.huawei.", "com.honor.",
+            "com.miui.", "com.xiaomi.", "com.samsung.", "com.meizu.", "com.oneplus.",
+            "com.unionpay.", "com.chinapay.", "com.umpay.", "cn.yueshen."
+    };
+
+    /** 广告 / 追踪 / 可疑命名特征：必须与「不可信」同时成立才报高危。 */
+    private static final String[] SUSPICIOUS_TOKENS = {
+            "adsdk", "adplugin", "ad.sdk", "pushsdk", "adservice", "adcore",
+            "analytics", "tracking", "spy", "trojan", "miner", "locker"
+    };
+
+    private static boolean trustedInstaller(String installer) {
+        return installer != null && TRUSTED_INSTALLERS.contains(installer);
+    }
+
+    private static boolean trustedPrefix(String pkg) {
+        for (String pre : TRUSTED_PKG_PREFIXES) if (pkg.startsWith(pre)) return true;
+        return false;
+    }
+
+    private static boolean suspiciousPkg(String pkg) {
+        String low = pkg.toLowerCase(Locale.ROOT);
+        for (String t : SUSPICIOUS_TOKENS) if (low.contains(t)) return true;
+        return false;
+    }
+
+    /** 与系统框架（android 包）同签名 = 平台签名，属于厂商预装，不应提示卸载。 */
+    private static String signerDigest(PackageManager pm, String pkg) {
+        try {
+            PackageInfo pi;
+            android.content.pm.Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= 28) {
+                pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                SigningInfo si = pi.signingInfo;
+                if (si != null) sigs = si.getApkContentsSigners();
+            } else {
+                pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return "";
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(sigs[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b & 0xff));
+            return sb.toString();
+        } catch (Exception e) { return ""; }
     }
 
     private static JSONObject risk(String id, String title, String path, String type,
@@ -447,6 +659,13 @@ public final class ScanEngine {
         } catch (Exception ignored) {}
         if (rooted) { cachedRoot = o; rootCheckedAt = now; } else { cachedRoot = null; }
         return o;
+    }
+
+    /** 只读缓存的 Root 状态：页面频繁刷新时不再重复执行 su（60 秒缓存由 rootStatus 维护）。 */
+    public static boolean rootCached() {
+        JSONObject o = cachedRoot;
+        return o != null && o.optBoolean("rooted")
+                && System.currentTimeMillis() - rootCheckedAt < 60_000;
     }
 
     /** 「继续申请 / 获取」按钮触发时强制重新验证一次。 */

@@ -137,7 +137,8 @@ public class KernelBridge {
                 int n = 0;
                 for (int i = 0; i < risks.length(); i++) {
                     JSONObject r = risks.optJSONObject(i);
-                    if (r == null || "safe".equals(r.optString("level"))) continue;
+                    if (r == null || "safe".equals(r.optString("level"))
+                        || "low".equals(r.optString("level"))) continue;
                     handled.put(new JSONObject().put("id", r.optString("id"))
                             .put("title", r.optString("title"))
                             .put("time", "刚刚").put("action", "已隔离到本地记录"));
@@ -169,14 +170,50 @@ public class KernelBridge {
                 final String[] ps = perms.toArray(new String[0]);
                 main.post(() -> act.requestPermissions(ps, 2001));
                 Store.log(c(), "权限", "申请附近设备 / 精确位置权限");
-                return ok("requested", true);
+                JSONObject o = ok("requested", true);
+                o.put("locationOn", ScanEngine.locationEnabled(c()));
+                o.put("hint", ScanEngine.locationEnabled(c()) ? "" :
+                        "系统定位服务未开启，多数 Android 仍要求开启定位才能读取热点列表");
+                return o;
             }
             case "scanWifi": {
-                JSONObject o = new JSONObject();
-                o.put("permitted", ScanEngine.wifiPerm(c()));
-                o.put("list", ScanEngine.scanWifi(c()));
-                if (ScanEngine.wifiPerm(c())) Store.log(c(), "清理", "扫描附近 WiFi 热点");
+                JSONObject o = ScanEngine.scanWifi(c());
+                if (o.optBoolean("ok")) Store.log(c(), "清理",
+                        "扫描附近 WiFi 热点 " + o.optInt("count") + " 个");
+                else Store.log(c(), "权限", "WiFi 扫描未完成：" + o.optString("reason"));
                 return o;
+            }
+            case "getShakeMode": {
+                String mode = SafeHouseService.normalizeMode(Store.s(c(), Store.KEY_SHAKE_MODE,
+                        SafeHouseService.DEFAULT_MODE));
+                JSONObject o = new JSONObject();
+                o.put("mode", mode);
+                o.put("label", SafeHouseService.profile(mode).label);
+                o.put("desc", SafeHouseService.profile(mode).desc);
+                o.put("holdMs", SafeHouseService.profile(mode).holdMs);
+                JSONArray arr = new JSONArray();
+                for (SafeHouseService.ShakeProfile pf : SafeHouseService.PROFILES) {
+                    arr.put(new JSONObject().put("key", pf.key).put("label", pf.label)
+                            .put("desc", pf.desc).put("holdMs", pf.holdMs)
+                            .put("threshold", pf.threshold));
+                }
+                o.put("profiles", arr);
+                return o;
+            }
+            case "setShakeMode": {
+                String mode = SafeHouseService.normalizeMode(a.optString("mode", SafeHouseService.DEFAULT_MODE));
+                Store.putS(c(), Store.KEY_SHAKE_MODE, mode);
+                // 服务在跑时立即生效（onStartCommand 不改 running 状态，只清累计并换档）
+                Intent i = new Intent(c(), SafeHouseService.class)
+                        .setAction(SafeHouseService.ACTION_SET_SHAKE_MODE)
+                        .putExtra(SafeHouseService.EXTRA_SHAKE_MODE, mode);
+                try {
+                    if (SafeHouseService.isRunning()) {
+                        if (Build.VERSION.SDK_INT >= 26) c().startForegroundService(i); else c().startService(i);
+                    }
+                } catch (Exception ignored) {}
+                Store.log(c(), "权限", "摇一摇灵敏度设为 " + SafeHouseService.profile(mode).label);
+                return ok("mode", mode);
             }
             case "getHouse": return getHouse();
             case "startHouse": {
@@ -445,7 +482,7 @@ public class KernelBridge {
         o.put("running", running);
         o.put("startMs", running ? start : 0);
         o.put("blocked", Store.i(c(), "blocked", 0));
-        o.put("root", ScanEngine.rootStatus(c()).optBoolean("rooted"));
+        o.put("root", ScanEngine.rootCached());
         o.put("accessibility", GuardAccessibilityService.isConnected());
         o.put("handled", handled);
         return o;
