@@ -1,4 +1,6 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.update;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Store;
 
 import android.content.Context;
 
@@ -205,7 +207,7 @@ public final class UpdateChecker {
     private static Probe fetch(String urlStr) { return fetch(urlStr, TIMEOUT); }
 
     /** 供清理规则下载复用：GET 一个文本资源，失败返回空串。 */
-    static String fetchText(String urlStr, int timeout) {
+    public static String fetchText(String urlStr, int timeout) {
         try {
             java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new URL(urlStr).openConnection();
             conn.setConnectTimeout(timeout); conn.setReadTimeout(timeout);

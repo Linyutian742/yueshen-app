@@ -1,4 +1,6 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.core;
+import cn.yueshen.kernel.MainActivity;
+import cn.yueshen.kernel.R;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;

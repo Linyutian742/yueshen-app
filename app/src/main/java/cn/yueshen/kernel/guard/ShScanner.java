@@ -1,4 +1,7 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.guard;
+import cn.yueshen.kernel.ScanEngine;
+import cn.yueshen.kernel.core.Store;
+import cn.yueshen.kernel.probe.SuShell;
 
 import android.content.Context;
 

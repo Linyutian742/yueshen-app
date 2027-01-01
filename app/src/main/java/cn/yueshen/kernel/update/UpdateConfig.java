@@ -1,4 +1,5 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.update;
+import cn.yueshen.kernel.BuildConfig;
 
 /** 更新源集中配置。
  *  OWNER / REPO / VERSION / CF_BASE 由 app/build.gradle 的 buildConfigField 注入；

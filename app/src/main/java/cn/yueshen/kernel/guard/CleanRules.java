@@ -1,4 +1,7 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.guard;
+import cn.yueshen.kernel.core.Store;
+import cn.yueshen.kernel.update.UpdateChecker;
+import cn.yueshen.kernel.update.UpdateConfig;
 
 import android.content.Context;
 

@@ -1,4 +1,7 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.guard;
+import cn.yueshen.kernel.MainActivity;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Store;
 
 import android.content.Context;
 

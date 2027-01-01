@@ -1,4 +1,6 @@
 package cn.yueshen.kernel;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Store;
 
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;

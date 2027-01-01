@@ -1,4 +1,4 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.core;
 
 import android.content.Context;
 import android.database.Cursor;

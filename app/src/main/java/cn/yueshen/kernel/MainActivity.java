@@ -1,4 +1,7 @@
 package cn.yueshen.kernel;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Scheduler;
+import cn.yueshen.kernel.core.Store;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
@@ -54,7 +57,13 @@ public class MainActivity extends Activity {
         // 按 Latin-1 解码，中文全部变乱码，且外部脚本里的中文常量与桥接字符串不一致。
         try {
             String html = cachedHtml;
-            if (html == null) { html = buildHtml(); cachedHtml = html; }
+            if (html == null) {
+                // 预构建的单文件外壳：1 次 IO、0 次字符串拼接。
+                // shell.html 缺失时才回落到逐资源内联（buildHtml），保证永远不会白屏。
+                try { html = readAsset("shell.html"); }
+                catch (Exception ignored) { html = buildHtml(); }
+                cachedHtml = html;
+            }
             web.loadDataWithBaseURL("file:///android_asset/", html,
                     "text/html", "UTF-8", null);
         } catch (Exception e) {
@@ -194,7 +203,7 @@ public class MainActivity extends Activity {
     }
 
     /** 原生侧把实时安全事件推给前端；payload 走 asciiQuote，中文不会乱码。 */
-    static void fire(String event, JSONObject data) {
+    public static void fire(String event, JSONObject data) {
         MainActivity a = current;
         if (a == null) return;
         try {

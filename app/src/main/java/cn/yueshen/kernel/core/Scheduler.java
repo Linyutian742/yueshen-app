@@ -1,4 +1,7 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.core;
+import cn.yueshen.kernel.AlarmReceiver;
+import cn.yueshen.kernel.MainActivity;
+import cn.yueshen.kernel.UpdateCheckReceiver;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;

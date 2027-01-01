@@ -1,4 +1,10 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.core;
+import cn.yueshen.kernel.GuardAccessibilityService;
+import cn.yueshen.kernel.SafeHouseService;
+import cn.yueshen.kernel.ScanEngine;
+import cn.yueshen.kernel.probe.SuShell;
+import cn.yueshen.kernel.guard.SystemSnapshot;
+import cn.yueshen.kernel.update.UpdateConfig;
 
 import android.content.Context;
 

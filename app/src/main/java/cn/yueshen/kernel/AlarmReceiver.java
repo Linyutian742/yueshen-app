@@ -1,4 +1,7 @@
 package cn.yueshen.kernel;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Scheduler;
+import cn.yueshen.kernel.core.Store;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

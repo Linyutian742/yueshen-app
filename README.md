@@ -1,97 +1,80 @@
-# YueShen Kernel
+# 悦神内核 · YueShen Kernel
 
 [![Android CI](https://github.com/Linyutian742/yueshen-app/actions/workflows/android.yml/badge.svg)](https://github.com/Linyutian742/yueshen-app/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-green.svg)
 
-A fully local, zero-third-party-dependency native Android security tool. The UI is rendered from local HTML/CSS/JS assets and every capability is bridged to native Android APIs. No AndroidX, no Kotlin, no analytics or network SDK.
+零第三方依赖的本地原生 Android 安全工具：界面由本地 HTML/CSS/JS 渲染，能力全部通过 `AndroidBridge` 桥接到系统 API。无 AndroidX、无 Kotlin、无统计与网络 SDK。
 
-**SPDX-License-Identifier: MIT**
+## 直接下载安装包
 
-## Quick start
+- **最新版**：<https://github.com/Linyutian742/yueshen-app/releases/latest>
+- **固定版 v1.0.1 直链**：<https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.1/yueshen-kernel-v1.0.1.apk>
+
+这个直链同时写在 `update/update.json` 的 `apk` 字段里，App 检查更新、官网同步拉取都用它。
+
+## 部署到 GitHub 后多久出包
+
+把本仓库的文件原样推到 `Linyutian742/yueshen-app` 的 `main`，`.github/workflows/android.yml` 会自动跑：
+
+1. `python3 scripts/verify.py` 校验仓库结构
+2. `./gradlew assembleDebug` 编译 APK（JDK 17 + Gradle 8.9 + Android SDK 35）
+3. 校验 APK 内含 `classes.dex` 与 `AndroidManifest.xml`
+4. `publish` 任务用 `GITHUB_TOKEN` 创建 `v1.0.1` Release 并上传 `yueshen-kernel-v1.0.1.apk`
+
+通常 **3～6 分钟**完成，之后就能从上面的 Release 页面下载。不需要手动打 tag、不需要 PAT、不需要在网页上点发布。
+
+> **唯一前置条件**：仓库 `Settings → Actions → General → Workflow permissions` 选择 **Read and write permissions**，否则 `publish` 任务拿不到 `contents: write`，Release 发不出来。改完重新跑一次 Actions 即可。
+
+也可手动触发：Actions → Android CI → Run workflow。
+
+## 本地构建
 
 ```bash
 git clone https://github.com/Linyutian742/yueshen-app.git
 cd yueshen-app
-gradle assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Or open the project in Android Studio and click Run. Requirements: JDK 17, Gradle 8.9, Android SDK 35 (platform + build-tools 35.0.0). `gradle/wrapper/gradle-wrapper.properties` pins Gradle 8.9; the wrapper JAR is intentionally not committed, so run `gradle wrapper --gradle-version 8.9` if you want `./gradlew`.
+要求 JDK 17、Android SDK 35（platform + build-tools 35.0.0）。Gradle 版本由 `gradle/wrapper/gradle-wrapper.properties` 固定为 8.9，`gradlew` 与 `gradle-wrapper.jar` 已随仓库提交，无需本机预装 Gradle。
 
-## Features
+## 仓库结构
 
-- **Virus scan / SH script check**: scans sh scripts on the device and raises a dialog on dangerous commands (`rm`, `dd`, formatting, remounting system partitions). Checks only, never executes.
-- **Downloadable clean rules**: category, whitelist, per-item confirmation; rules ship as `update/clean-rules.json` and can be updated without a new release.
-- **Safe House**: foreground service, shake-to-brake emergency mode for screen-locking malware, script guard with allow/block dialog, accessibility-based ad skipping and prompt blocking.
-- **Anti-ransomware**: triggers on a burst of file modifications.
-- **Read-only system snapshots**: on every Safe House entry, records kernel/baseband and other critical readings as a comparison baseline. **Never writes back** to boot / baseband / dynamic partitions.
-- **Private vault**: system Keystore encryption, all data on-device.
-- **Real readings**: per-field fault isolation for memory, CPU, resolution, battery, model; nearby WiFi scan with encryption grading; low-level self check under "Me - Low-level self check".
-- **Update pipeline**: check on launch, hourly in background, full probe of GitHub official + every CN mirror, fastest usable source wins, SHA-256 check, system install confirmation (never silent).
-
-## Root
-
-On an authorized device the app really runs `id -u` through `SuShell` (5s / 10s / 30s timeouts, merged stderr, forced process cleanup) instead of guessing from su file paths. All commands are read-only: no privilege escalation, no writes to /system, no partition changes. `Diagnostics` lists su output, Root grant, device readings, permissions and the encoding chain with real results.
-
-## Repository layout
-
-```
-app/                     Android app module
-  src/main/assets/       local UI (index.html, style.css, icons.js, app.js, logic.js)
-  src/main/java/         native Java capabilities (30 classes)
-  src/main/res/          icons, colors, strings, themes
-update/                  update.json manifest + clean-rules.json
-docs/                    BUILD.md, CLOUDFLARE.md
-scripts/                 verify_repo.py, verify_update.py
-.github/                 Issue Forms, PR template, Dependabot, android.yml
-```
-
-## Update configuration
-
-`app/build.gradle` holds five `buildConfigField` values:
-
-```groovy
-buildConfigField 'String', 'UPDATE_OWNER',   '"Linyutian742"'
-buildConfigField 'String', 'UPDATE_REPO',    '"yueshen-app"'
-buildConfigField 'String', 'UPDATE_BRANCH',  '"main"'
-buildConfigField 'String', 'UPDATE_VERSION', '"1.0.0"'
+```text
+yueshen-app/                        仓库根（= zip 解压后的内容）
+├── .github/
+│   ├── workflows/android.yml       CI：编译 + 自动发布 Release
+│   └── *.md                        CONTRIBUTING / SECURITY / CHANGELOG / CODE_OF_CONDUCT
+├── app/                            Android 模块
+│   ├── build.gradle
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── assets/                 界面：index.html / style.css / 3 个 js / 预构建 shell.html
+│       ├── java/cn/yueshen/kernel/
+│       │   ├── (10 个)             组件与门面：MainActivity / KernelBridge / 各 Receiver / ScanEngine
+│       │   ├── core/               状态、通知、调度、诊断、保险箱
+│       │   ├── probe/              设备、WiFi、风险、Root、su、JSON 工具
+│       │   ├── guard/              安全屋守卫、反勒索、快照、脚本扫描、清理规则
+│       │   └── update/             更新检查与配置
+│       └── res/                    图标、颜色、字符串、主题、无障碍配置
+├── gradle/wrapper/                 标准 Gradle Wrapper（jar + properties）
+├── scripts/verify.py               出包前校验（CI 第一步）
+├── update/                         update.json（版本清单 + APK 直链 + 镜像）、clean-rules.json
+├── .gitattributes / .gitignore     换行规范 / 忽略规则
+├── build.gradle / settings.gradle / gradle.properties
+├── gradlew                         标准启动脚本（可执行）
+└── LICENSE / README.md
 ```
 
-`UPDATE_CF_BASE` defaults to the official website `https://yueshen.dpdns.org` (override with `-PcfBase=` / `CF_R2_PUBLIC_BASE`) and is the APP first direct source. The APP reads `https://raw.githubusercontent.com/Linyutian742/yueshen-app/main/update/update.json` (or the Cloudflare mirror) and compares `version` / `versionCode` with the version compiled into the APK.
+**根目录那些散文件不是乱放，是 GitHub 与 Gradle 的官方标准**：`README.md`、`LICENSE`、`.gitignore`、`.gitattributes` 只有放在根才会被 GitHub 识别；`settings.gradle`、`build.gradle`、`gradle.properties`、`gradlew`、`gradle/wrapper/` 是 Gradle 规定的固定位置，挪进子目录就等于构建不了。`update/update.json` 也是固定路径——APP 的 raw 更新源和官网同步都按这个路径读，不能改。所以"不乱"的做法是把**代码**分层，而不是动根目录：Java 源码按职责分成 `core / probe / guard / update` 四个子包，Android 组件与统一门面 `ScanEngine` 留在根包（Manifest 类名不变），一打开源码目录就能看懂。
 
-`update/update.json` is the server-side manifest (`version`, `versionCode`, `apk`, `sha256`, `changelog`, `publishedAt`, `mirrors`). `update/clean-rules.json` is the downloadable clean rules. Both must be pushed to `main`.
+`app/src/main/assets/shell.html` 是由 `index.html` + `style.css` + `icons.js` + `app.js` + `logic.js` 预构建的单文件界面外壳，冷启动只读一个文件；`scripts/verify.py` 会检查它与源文件是否一致。
 
-Run `python3 scripts/verify_update.py` to check version order, repo owner, release tag, branch, mirror format and Release asset name consistency.
+## 版本与更新链路
 
-## CI, Release and Cloudflare
+`update/update.json` 的 `version` 是发布版本号，CI 用它拼出 tag 和资产名。App 依次探测官网 `https://yueshen.dpdns.org`、GitHub 官方源与国内镜像；官网会把 Release 里的 APK 拉到自己这边存一份，之后用户都从本站下载。
 
-**The website is a separate package/repo.** This repo only builds the app and publishes the Release; Cloudflare Pages connects to the website repo to pull and deploy the pages.
+## 许可
 
-`.github/workflows/android.yml` chains two jobs:
-
-1. `verify-and-build`: repo + update config checks, JDK 17, Gradle 8.9, explicit `platforms;android-35` + `build-tools;35.0.0`, `gradle assembleDebug`, artifact sanity check (classes.dex + AndroidManifest.xml), upload `yueshen-kernel-debug` artifact.
-2. `publish-release` (on `v*` tags): uses the built-in `GITHUB_TOKEN` with job-level `contents: write` to create the Release and upload `yueshen-kernel-<tag>.apk`, then calls the mirror `/api/sync` for an immediate pull. No PAT, no manual web publishing.
-The website package contains a Cron Worker that calls `/api/sync` every 30 minutes as a fallback. See that package's `deploy-guide.md` (Chinese default, English toggle) for the official Cloudflare deployment format.
-
-> Public site and operations views are separated: `/` is the product website, `console.html` is the gated sync console with no link from the public site; without `CONSOLE_KEY` it returns 404. APP data endpoints `/update.json` and `/download/` are always public.
-
-## Where the APK comes from
-
-The repository is source only; `.gitignore` excludes `*.apk`. Get the APK from:
-
-1. **Actions artifacts**: `yueshen-kernel-debug` -> `app-debug.apk`.
-2. **Local build**: Android Studio Run, or `gradle assembleDebug` -> `app/build/outputs/apk/debug/`.
-3. **Releases assets (automatic)**: push a `v*` tag and `publish-release` uploads `yueshen-kernel-<tag>.apk`. This is the public download page and the source the Cloudflare mirror pulls from.
-
-## Community standards
-
-[CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md), Issue Forms, PR template and Dependabot v2 follow GitHub Docs conventions. `.gitattributes` normalizes LF and marks PNG/JAR binary; `.gitignore` excludes build outputs, signing material and local batch tools.
-
-## Honest boundaries
-
-A normal app cannot do kernel-level interception. "Block execution" is best-effort process termination plus guidance to revoke permissions. Snapshots are read-only; changes are reported with a backup location, never written back. Update downloads always end at the system install confirmation page, with SHA-256 verification. All data stays on-device; there are no network requests except update checks and an ICMP latency probe.
-
-## License
-
-[MIT](LICENSE) (`SPDX-License-Identifier: MIT`), matching the remote repo, `Copyright (c) 2026 Linyutian742`.
+MIT，见 [LICENSE](LICENSE)。

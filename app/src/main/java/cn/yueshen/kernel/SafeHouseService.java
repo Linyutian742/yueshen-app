@@ -1,4 +1,8 @@
 package cn.yueshen.kernel;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Store;
+import cn.yueshen.kernel.guard.SafeHouseGuard;
+import cn.yueshen.kernel.guard.SystemSnapshot;
 
 import android.app.Service;
 import android.content.Context;

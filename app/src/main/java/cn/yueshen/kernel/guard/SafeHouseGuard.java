@@ -1,4 +1,9 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.guard;
+import cn.yueshen.kernel.MainActivity;
+import cn.yueshen.kernel.ScanEngine;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Store;
+import cn.yueshen.kernel.probe.SuShell;
 
 import android.content.Context;
 import android.content.Intent;
@@ -83,7 +88,7 @@ public final class SafeHouseGuard {
     }
 
     /** 锁机病毒常见前置条件：第三方无障碍服务 / 设备管理器 / 通知监听器被启用。 */
-    static JSONObject lockerRisk(Context c) {
+    public static JSONObject lockerRisk(Context c) {
         JSONObject o = new JSONObject();
         try {
             String acc = Settings.Secure.getString(c.getContentResolver(),

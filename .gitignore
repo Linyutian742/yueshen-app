@@ -27,3 +27,7 @@ Thumbs.db
 
 # Windows batch / local tools (never committed)
 *.bat
+
+# Python bytecode (verification scripts)
+__pycache__/
+*.pyc

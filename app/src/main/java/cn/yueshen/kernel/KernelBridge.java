@@ -1,4 +1,16 @@
 package cn.yueshen.kernel;
+import cn.yueshen.kernel.guard.CleanRules;
+import cn.yueshen.kernel.guard.RansomGuard;
+import cn.yueshen.kernel.guard.SafeHouseGuard;
+import cn.yueshen.kernel.guard.ShScanner;
+import cn.yueshen.kernel.guard.SystemSnapshot;
+import cn.yueshen.kernel.core.Diagnostics;
+import cn.yueshen.kernel.core.Notify;
+import cn.yueshen.kernel.core.Scheduler;
+import cn.yueshen.kernel.core.Store;
+import cn.yueshen.kernel.core.VaultManager;
+import cn.yueshen.kernel.update.UpdateChecker;
+import cn.yueshen.kernel.update.UpdateConfig;
 
 import android.Manifest;
 import android.app.DownloadManager;
@@ -82,7 +94,79 @@ public class KernelBridge {
         return o;
     }
 
+    private static final java.util.Set<String> GROUP_CORE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "getPermissions",
+            "requestPermission",
+            "finishSetup",
+            "getHome",
+            "getRoot",
+            "refreshRoot",
+            "getShield",
+            "setShield",
+            "getLogs",
+            "clearLogs",
+            "getSettings",
+            "saveSettings",
+            "resetSettings",
+            "getMe",
+            "diagnostics",
+            "notify",
+            "exit"));
+    private static final java.util.Set<String> GROUP_SCAN = new java.util.HashSet<>(java.util.Arrays.asList(
+            "scan",
+            "uninstall",
+            "clearAllRisks",
+            "getDevice",
+            "clearCache",
+            "getNetwork",
+            "requestWifi",
+            "scanWifi",
+            "getPlugins",
+            "installPlugin",
+            "uninstallPlugin",
+            "getVault",
+            "openFilePicker",
+            "vaultImport",
+            "vaultDelete",
+            "vaultExport",
+            "scanSh",
+            "shAllow",
+            "shBlock",
+            "getCleanRules",
+            "downloadCleanRules",
+            "scanCleanRule",
+            "applyCleanRule",
+            "getRansomInfo",
+            "getSnapshot",
+            "enterSafeHouse",
+            "openAccessibility",
+            "getLockerRisk"));
+    private static final java.util.Set<String> GROUP_HOUSE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "getShakeMode",
+            "setShakeMode",
+            "getHouse",
+            "startHouse",
+            "stopHouse",
+            "selfDestruct",
+            "simulateShake"));
+    private static final java.util.Set<String> GROUP_UPDATE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "checkUpdate",
+            "getUpdateSources",
+            "getBgUpdate",
+            "downloadUpdate"));
+
+    /** 按领域分派：巨型 switch 拆成 4 个可独立检索的方法，组表与 case 一一对应。 */
     private Object dispatch(String m, JSONObject a) throws Exception {
+        if (GROUP_CORE.contains(m)) return dispatchCore(m, a);
+        if (GROUP_SCAN.contains(m)) return dispatchScan(m, a);
+        if (GROUP_HOUSE.contains(m)) return dispatchHouse(m, a);
+        if (GROUP_UPDATE.contains(m)) return dispatchUpdate(m, a);
+        JSONObject o = new JSONObject();
+        o.put("error", "未知方法 " + m);
+        return o;
+    }
+
+    private Object dispatchCore(String m, JSONObject a) throws Exception {
         switch (m) {
             case "getPermissions": {
                 JSONObject o = new JSONObject();
@@ -96,11 +180,6 @@ public class KernelBridge {
                 return ok("done", true);
             }
             case "getHome": return getHome();
-            case "scan": {
-                JSONObject r = ScanEngine.scanRisks(c());
-                Store.log(c(), "清理", "手动扫描完成 · " + r.optInt("scannedCount") + " 个应用");
-                return r;
-            }
             case "getRoot": return ScanEngine.rootStatus(c());
             case "refreshRoot": return ScanEngine.refreshRoot(c());
             case "getShield": {
@@ -121,6 +200,62 @@ public class KernelBridge {
                 Store.putS(c(), Store.KEY_SHIELD, mode);
                 Store.log(c(), "权限", "安全护盾切换为 " + modeName(mode));
                 return ok("mode", mode);
+            }
+            case "getLogs": return getLogs(a.optString("filter", "all"));
+            case "clearLogs": {
+                Store.putS(c(), Store.KEY_LOGS, "[]");
+                return ok("cleared", true);
+            }
+            case "getSettings": {
+                JSONObject o = new JSONObject();
+                o.put("settings", Store.settings(c()));
+                return o;
+            }
+            case "saveSettings": {
+                JSONObject st = a.optJSONObject("settings");
+                if (st == null) return new JSONObject().put("ok", false).put("error", "设置内容为空");
+                Store.putS(c(), Store.KEY_SETTINGS, st.toString());
+                Scheduler.apply(c());
+                Store.log(c(), "权限", "保存扫描设置");
+                return ok("saved", true);
+            }
+            case "resetSettings": {
+                JSONObject d = Store.defaultSettings();
+                Store.putS(c(), Store.KEY_SETTINGS, d.toString());
+                Scheduler.apply(c());
+                JSONObject o = new JSONObject();
+                o.put("ok", true); o.put("settings", d);
+                return o;
+            }
+            case "getMe": {
+                JSONObject o = new JSONObject();
+                o.put("id", "YS-20261211");
+                o.put("version", "v1.0.0");
+                o.put("setupDone", Store.b(c(), "setup_done", false));
+                o.put("shield", modeName(Store.s(c(), Store.KEY_SHIELD, "normal")));
+                o.put("pluginCount", installedPlugins().length());
+                o.put("logCount", Store.arr(c(), Store.KEY_LOGS).length());
+                return o;
+            }
+            case "diagnostics": return Diagnostics.run(c());
+            case "notify": {
+                Notify.send(c(), 3004, a.optString("title", "悦神内核"), a.optString("text", "通知权限测试"));
+                return ok("sent", true);
+            }
+            case "exit": {
+                main.post(() -> act.finish());
+                return ok("exited", true);
+            }
+            default: throw new IllegalArgumentException("未登记的 Core 方法 " + m);
+        }
+    }
+
+    private Object dispatchScan(String m, JSONObject a) throws Exception {
+        switch (m) {
+            case "scan": {
+                JSONObject r = ScanEngine.scanRisks(c());
+                Store.log(c(), "清理", "手动扫描完成 · " + r.optInt("scannedCount") + " 个应用");
+                return r;
             }
             case "uninstall": {
                 String pkg = a.optString("pkg");
@@ -183,6 +318,51 @@ public class KernelBridge {
                 else Store.log(c(), "权限", "WiFi 扫描未完成：" + o.optString("reason"));
                 return o;
             }
+            case "getPlugins": return getPlugins();
+            case "installPlugin": return pluginToggle(a.optString("id"), true);
+            case "uninstallPlugin": return pluginToggle(a.optString("id"), false);
+            case "getVault": {
+                JSONObject o = new JSONObject();
+                o.put("installed", pluginInstalled("vault"));
+                o.put("list", VaultManager.list(c()));
+                return o;
+            }
+            case "openFilePicker": {
+                main.post(() -> act.pickFile());
+                return ok("started", true);
+            }
+            case "vaultImport": return VaultManager.importUri(c(), a.optString("uri"));
+            case "vaultDelete": return VaultManager.delete(c(), a.optString("id"));
+            case "vaultExport": return VaultManager.export(c(), a.optString("id"));
+            case "scanSh": return ShScanner.scan(c());
+            case "shAllow": return SafeHouseGuard.allow(c(), a.optString("path"));
+            case "shBlock": return SafeHouseGuard.block(c(), a.optString("path"));
+            case "getCleanRules": return CleanRules.get(c());
+            case "downloadCleanRules": return CleanRules.download(c());
+            case "scanCleanRule": return CleanRules.scan(c(), a.optString("ruleId"));
+            case "applyCleanRule": return CleanRules.clean(c(), a.optString("ruleId"),
+                    a.optJSONArray("selected"));
+            case "getRansomInfo": return RansomGuard.info(c());
+            case "getSnapshot": return SystemSnapshot.info(c());
+            case "enterSafeHouse": return SafeHouseGuard.enter(c());
+            case "openAccessibility": {
+                Store.log(c(), "权限", "打开系统无障碍设置，供用户关闭可疑服务");
+                Intent si = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                main.post(() -> act.openIntent(si));
+                return ok("opened", true);
+            }
+            case "getLockerRisk": {
+                JSONObject o = new JSONObject();
+                o.put("ok", true); o.put("locker", SafeHouseGuard.lockerRisk(c()));
+                return o;
+            }
+
+            default: throw new IllegalArgumentException("未登记的 Scan 方法 " + m);
+        }
+    }
+
+    private Object dispatchHouse(String m, JSONObject a) throws Exception {
+        switch (m) {
             case "getShakeMode": {
                 String mode = SafeHouseService.normalizeMode(Store.s(c(), Store.KEY_SHAKE_MODE,
                         SafeHouseService.DEFAULT_MODE));
@@ -249,58 +429,12 @@ public class KernelBridge {
                 c().sendBroadcast(i);
                 return ok("shaken", true);
             }
-            case "getPlugins": return getPlugins();
-            case "installPlugin": return pluginToggle(a.optString("id"), true);
-            case "uninstallPlugin": return pluginToggle(a.optString("id"), false);
-            case "getLogs": return getLogs(a.optString("filter", "all"));
-            case "clearLogs": {
-                Store.putS(c(), Store.KEY_LOGS, "[]");
-                return ok("cleared", true);
-            }
-            case "getVault": {
-                JSONObject o = new JSONObject();
-                o.put("installed", pluginInstalled("vault"));
-                o.put("list", VaultManager.list(c()));
-                return o;
-            }
-            case "openFilePicker": {
-                main.post(() -> act.pickFile());
-                return ok("started", true);
-            }
-            case "vaultImport": return VaultManager.importUri(c(), a.optString("uri"));
-            case "vaultDelete": return VaultManager.delete(c(), a.optString("id"));
-            case "vaultExport": return VaultManager.export(c(), a.optString("id"));
-            case "getSettings": {
-                JSONObject o = new JSONObject();
-                o.put("settings", Store.settings(c()));
-                return o;
-            }
-            case "saveSettings": {
-                JSONObject st = a.optJSONObject("settings");
-                if (st == null) return new JSONObject().put("ok", false).put("error", "设置内容为空");
-                Store.putS(c(), Store.KEY_SETTINGS, st.toString());
-                Scheduler.apply(c());
-                Store.log(c(), "权限", "保存扫描设置");
-                return ok("saved", true);
-            }
-            case "resetSettings": {
-                JSONObject d = Store.defaultSettings();
-                Store.putS(c(), Store.KEY_SETTINGS, d.toString());
-                Scheduler.apply(c());
-                JSONObject o = new JSONObject();
-                o.put("ok", true); o.put("settings", d);
-                return o;
-            }
-            case "getMe": {
-                JSONObject o = new JSONObject();
-                o.put("id", "YS-20261211");
-                o.put("version", "v1.0.0");
-                o.put("setupDone", Store.b(c(), "setup_done", false));
-                o.put("shield", modeName(Store.s(c(), Store.KEY_SHIELD, "normal")));
-                o.put("pluginCount", installedPlugins().length());
-                o.put("logCount", Store.arr(c(), Store.KEY_LOGS).length());
-                return o;
-            }
+            default: throw new IllegalArgumentException("未登记的 House 方法 " + m);
+        }
+    }
+
+    private Object dispatchUpdate(String m, JSONObject a) throws Exception {
+        switch (m) {
             case "checkUpdate": {
                 // 真实联网检测：GitHub 官方源 → 连不上自动切国内镜像
                 return UpdateChecker.check(c(), a.optBoolean("forceMirror", false));
@@ -323,44 +457,8 @@ public class KernelBridge {
                 return s.isEmpty() ? new JSONObject() : new JSONObject(s);
             }
             // ===== SH 脚本查杀 / 清理规则 / 反勒索 / 系统快照 / 安全屋守卫 =====
-            case "scanSh": return ShScanner.scan(c());
-            case "shAllow": return SafeHouseGuard.allow(c(), a.optString("path"));
-            case "shBlock": return SafeHouseGuard.block(c(), a.optString("path"));
-            case "getCleanRules": return CleanRules.get(c());
-            case "downloadCleanRules": return CleanRules.download(c());
-            case "scanCleanRule": return CleanRules.scan(c(), a.optString("ruleId"));
-            case "applyCleanRule": return CleanRules.clean(c(), a.optString("ruleId"),
-                    a.optJSONArray("selected"));
-            case "getRansomInfo": return RansomGuard.info(c());
-            case "getSnapshot": return SystemSnapshot.info(c());
-            case "enterSafeHouse": return SafeHouseGuard.enter(c());
-            case "openAccessibility": {
-                Store.log(c(), "权限", "打开系统无障碍设置，供用户关闭可疑服务");
-                Intent si = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                main.post(() -> act.openIntent(si));
-                return ok("opened", true);
-            }
-            case "diagnostics": return Diagnostics.run(c());
-            case "getLockerRisk": {
-                JSONObject o = new JSONObject();
-                o.put("ok", true); o.put("locker", SafeHouseGuard.lockerRisk(c()));
-                return o;
-            }
-
             case "downloadUpdate": return downloadUpdate(a.optString("apkUrl"));
-            case "notify": {
-                Notify.send(c(), 3004, a.optString("title", "悦神内核"), a.optString("text", "通知权限测试"));
-                return ok("sent", true);
-            }
-            case "exit": {
-                main.post(() -> act.finish());
-                return ok("exited", true);
-            }
-            default: {
-                JSONObject o = new JSONObject();
-                o.put("error", "未知方法 " + m);
-                return o;
-            }
+            default: throw new IllegalArgumentException("未登记的 Update 方法 " + m);
         }
     }
 

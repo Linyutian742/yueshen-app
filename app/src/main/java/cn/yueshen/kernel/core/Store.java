@@ -1,4 +1,5 @@
-package cn.yueshen.kernel;
+package cn.yueshen.kernel.core;
+import cn.yueshen.kernel.SafeHouseService;
 
 import android.content.Context;
 import android.content.SharedPreferences;
