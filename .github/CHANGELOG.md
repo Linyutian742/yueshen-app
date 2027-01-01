@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 
+## [v1.0.2] - 2027-01-01
+### Changed
+- Automatic Release publishing on every push to `main`.
+- Single version source (`update/update.json`) synced across gradle, native bridge, UI and docs.
+
 ## [v1.0.1] - 2026-12-13
 ### Added
 - Update pipeline test build: verifies version comparison, mirror failover and download/install.

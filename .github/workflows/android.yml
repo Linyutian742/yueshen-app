@@ -1,8 +1,9 @@
 name: Android CI
 
-# Push to main (or a v* tag) -> build -> publish Release automatically.
-# No manual tag, no PAT, no web click: GITHUB_TOKEN is injected by Actions.
-# Releases/tags created with GITHUB_TOKEN do NOT start another workflow run.
+# Publishing is part of this package, not a manual step:
+#   push to main -> build APK -> publish a GitHub Release -> notify the mirror.
+# No manual tag, no PAT, no web click. GITHUB_TOKEN is injected by Actions,
+# and Releases/tags created with it do NOT start another workflow run.
 on:
   push:
     branches: [main]
@@ -29,6 +30,12 @@ jobs:
 
       - name: Verify repository
         run: python3 scripts/verify.py
+
+      # The version in update/update.json is the only source of truth. This
+      # fails the build early if any occurrence drifted (gradle, native bridge,
+      # UI, README, changelog, shell.html).
+      - name: Verify release version consistency
+        run: python3 scripts/bump_version.py --check
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -86,6 +93,8 @@ jobs:
   publish:
     name: Publish Release
     needs: build
+    # Every real deployment publishes. Only PRs (which must never publish)
+    # are excluded here.
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'push' &&
@@ -106,6 +115,21 @@ jobs:
           name: yueshen-kernel-debug
           path: dist
 
+      # Fail loudly with an actionable message instead of silently skipping
+      # the Release when the repo's workflow permissions are read-only.
+      - name: Preflight publish permission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if ! gh api "repos/${GITHUB_REPOSITORY}/releases" >/dev/null 2>&1; then
+            echo "::error::GITHUB_TOKEN cannot write Releases."
+            echo "Fix: repo Settings -> Actions -> General -> Workflow permissions -> Read and write permissions, then re-run this workflow."
+            exit 1
+          fi
+          echo "Publish permission OK"
+
       # Version comes from update/update.json, so tag + asset always match the
       # URL the app uses to download the update (otherwise it would 404).
       - name: Publish GitHub Release
@@ -122,11 +146,7 @@ jobs:
           echo "Publishing $NAME to Release $TAG"
           cp "$(ls dist/*.apk | head -1)" "$NAME"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$NAME"; then
-              echo "Release $TAG already has $NAME, nothing to do"
-            else
-              gh release upload "$TAG" "$NAME" --clobber
-            fi
+            gh release upload "$TAG" "$NAME" --clobber
           else
             gh release create "$TAG" "$NAME" --title "YueShen Kernel ${TAG}" --generate-notes
           fi

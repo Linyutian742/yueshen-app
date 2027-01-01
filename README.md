@@ -9,7 +9,7 @@
 ## 直接下载安装包
 
 - **最新版**：<https://github.com/Linyutian742/yueshen-app/releases/latest>
-- **固定版 v1.0.1 直链**：<https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.1/yueshen-kernel-v1.0.1.apk>
+- **固定版 v1.0.2 直链**：<https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.2/yueshen-kernel-v1.0.2.apk>
 
 这个直链同时写在 `update/update.json` 的 `apk` 字段里，App 检查更新、官网同步拉取都用它。
 
@@ -20,13 +20,24 @@
 1. `python3 scripts/verify.py` 校验仓库结构
 2. `./gradlew assembleDebug` 编译 APK（JDK 17 + Gradle 8.9 + Android SDK 35）
 3. 校验 APK 内含 `classes.dex` 与 `AndroidManifest.xml`
-4. `publish` 任务用 `GITHUB_TOKEN` 创建 `v1.0.1` Release 并上传 `yueshen-kernel-v1.0.1.apk`
+4. `publish` 任务用 `GITHUB_TOKEN` 创建 `v1.0.2` Release 并上传 `yueshen-kernel-v1.0.2.apk`
 
 通常 **3～6 分钟**完成，之后就能从上面的 Release 页面下载。不需要手动打 tag、不需要 PAT、不需要在网页上点发布。
 
-> **唯一前置条件**：仓库 `Settings → Actions → General → Workflow permissions` 选择 **Read and write permissions**，否则 `publish` 任务拿不到 `contents: write`，Release 发不出来。改完重新跑一次 Actions 即可。
+> **唯一前置条件**：仓库 `Settings → Actions → General → Workflow permissions` 选择 **Read and write permissions**，否则 `publish` 任务拿不到 `contents: write`。`publish` 里的 `Preflight publish permission` 步骤会主动检查，权限不足时直接报错并打印这句指引，不会静默跳过。
 
 也可手动触发：Actions → Android CI → Run workflow。
+
+## 以后发新版，不用再叫任何人
+
+版本号只有一处真相源：`update/update.json`。在本地跑一条命令即可把 gradle、原生桥、界面、README、CHANGELOG、`shell.html` 全部同步，然后正常 push：
+
+```bash
+python3 scripts/bump_version.py 1.0.3     # 改版本并校验一致性
+git add -A && git commit -m "release: v1.0.3" && git push origin main
+```
+
+push 后 Actions 自动编译、自动用新版本号创建 Release 并上传对应 APK；同一版本重复 push 会 `--clobber` 覆盖资产，不会重复建 Release。`scripts/bump_version.py --check` 也是 CI 的第一步之一，任何一处版本号没同步就直接红灯。
 
 ## 本地构建
 

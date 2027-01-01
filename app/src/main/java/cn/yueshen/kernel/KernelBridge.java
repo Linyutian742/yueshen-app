@@ -230,7 +230,7 @@ public class KernelBridge {
             case "getMe": {
                 JSONObject o = new JSONObject();
                 o.put("id", "YS-20261211");
-                o.put("version", "v1.0.0");
+                o.put("version", "v1.0.2");
                 o.put("setupDone", Store.b(c(), "setup_done", false));
                 o.put("shield", modeName(Store.s(c(), Store.KEY_SHIELD, "normal")));
                 o.put("pluginCount", installedPlugins().length());

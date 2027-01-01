@@ -61,7 +61,7 @@ var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootIte
     var now = new Date();
     var hhmm = ('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
     switch (m) {
-      case 'getMe': return {id:'YS-20261211',version:'v1.0.0',shield:'普通模式',pluginCount:M.plugins.length,logCount:M.logs.length,setupDone:M.setupDone};
+      case 'getMe': return {id:'YS-20261211',version:'v1.0.2',shield:'普通模式',pluginCount:M.plugins.length,logCount:M.logs.length,setupDone:M.setupDone};
       case 'getPermissions': return {list:M.perms.map(function(p){return Object.assign({},p);})};
       case 'requestPermission': {
         M.perms.forEach(function(p){ if(p.key===a.key){p.state='granted';p.status='已开启（演示状态）';} });
@@ -146,18 +146,18 @@ var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootIte
         var avail=tried.filter(function(t){return t.ok;}).length;
         var src='https://hub.gitmirror.com/';
         var raw='https://raw.githubusercontent.com/Linyutian742/yueshen-app/main/update/update.json';
-        return {ok:true,checked:true,allProbed:true,fastest:true,current:'1.0.0',currentCode:1,
-          latest:'1.0.1',hasUpdate:true,source:'国内镜像 · hub.gitmirror.com',
+        return {ok:true,checked:true,allProbed:true,fastest:true,current:'1.0.1',currentCode:2,
+          latest:'1.0.2',hasUpdate:true,source:'国内镜像 · hub.gitmirror.com',
           sourceUrl:src+raw,mirror:src,mirrorUsed:true,latencyMs:328,
           totalCount:tried.length,availableCount:avail,totalMs:6000+4000*4+328+410,
-          publishedAt:'2026-12-13',
+          publishedAt:'2027-01-01',
           changelog:['更新链路测试版本','验证检查更新、版本号比对、镜像切换与下载安装','修复系统信息读取与中文乱码问题'],
           releasesPage:'https://github.com/Linyutian742/yueshen-app/releases',
-          apkUrl:src+'https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.1/yueshen-kernel-v1.0.1.apk',
+          apkUrl:src+'https://github.com/Linyutian742/yueshen-app/releases/download/v1.0.2/yueshen-kernel-v1.0.2.apk',
           tried:tried,
-          message:'发现新版本 v1.0.1 · 已检测 '+tried.length+' 个源，可用 '+avail+' 个，选用最快的 国内镜像 · hub.gitmirror.com（演示）'};
+          message:'发现新版本 v1.0.2 · 已检测 '+tried.length+' 个源，可用 '+avail+' 个，选用最快的 国内镜像 · hub.gitmirror.com（演示）'};
       }
-      case 'getUpdateSources': return {owner:'Linyutian742',repo:'yueshen-app',version:'1.0.0',
+      case 'getUpdateSources': return {owner:'Linyutian742',repo:'yueshen-app',version:'1.0.2',
         rawJson:'https://raw.githubusercontent.com/Linyutian742/yueshen-app/main/update/update.json',
         releasesPage:'https://github.com/Linyutian742/yueshen-app/releases',
         mirrors:['https://gh-proxy.com/','https://ghproxy.net/','https://hub.gitmirror.com/'],
@@ -289,7 +289,7 @@ var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootIte
   };
   DLG.about = function () {
     return {title:'悦神内核', icon:'verified_user',
-      body:'内核级手机安全防护 · 演示外壳<br>界面版本：v2.0（补齐功能页）<br>内核版本：v1.0.0<br>' +
+      body:'内核级手机安全防护 · 演示外壳<br>界面版本：v2.0（补齐功能页）<br>内核版本：v1.0.2<br>' +
         '已安装插件：'+((S.data.plugins||{}).count||1)+' 个<br>演示 ID：YS-20261211<br><br>' +
         '<span class="muted">'+(A.NATIVE ? '真实防护能力由本机系统权限提供，不执行提权、不上传任何数据。' :
         '本页面是纯前端原型：不执行真实查杀、不提权、不上传任何数据。真实防护需打包为原生 App 并申请系统权限。')+'</span>',
@@ -307,7 +307,7 @@ var SETTINGS = {systemPartition:true,installedApps:true,downloadDir:true,bootIte
   DLG.update = function () {
     var r = S.data.update, loading = S.data.updateLoading;
     var head = '<div class="flex" style="justify-content:center;gap:6px;margin-bottom:8px">' +
-      '<span class="pill brand">当前 v' + A.esc((r && r.current) || '1.0.0') + '</span>' +
+      '<span class="pill brand">当前 v' + A.esc((r && r.current) || '1.0.2') + '</span>' +
       (r && r.latest ? '<span class="pill '+(r.hasUpdate?'high':'safe')+'">最新 v'+A.esc(r.latest)+'</span>' : '') +
       '</div>';
     var body = head;

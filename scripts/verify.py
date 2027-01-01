@@ -38,7 +38,7 @@ for f in [
     "app/build.gradle", "app/src/main/AndroidManifest.xml",
     ".github/workflows/android.yml",
     "update/update.json", "update/clean-rules.json",
-    "scripts/verify.py",
+    "scripts/verify.py", "scripts/bump_version.py",
     "app/src/main/assets/shell.html",
 ]:
     need(f)
@@ -152,6 +152,14 @@ if bg.is_file():
     if not re.search(r"versionCode\s+\d+", s) or not re.search(r"versionName\s+'[^']+'", s):
         fail("app/build.gradle must declare versionCode / versionName")
 
+# ---- 5b. Publishing is part of the package, never a manual step ----
+# bump_version.py --check owns the detailed cross-file version consistency.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bump_version  # noqa: E402
+if bump_version.check() != 0:
+    fail("version consistency check failed (see above)")
+
 # ---- 6. Workflow must build with ./gradlew and publish a Release ----
 wf = ROOT / ".github/workflows/android.yml"
 if wf.is_file():
@@ -159,11 +167,16 @@ if wf.is_file():
     for token in ["actions/checkout@v4", "actions/setup-java@v4", "gradle/actions/setup-gradle@v4",
                   "./gradlew assembleDebug", "actions/upload-artifact@v4",
                   "actions/download-artifact@v4", "gh release create", "contents: write",
-                  "refs/heads/main", "workflow_dispatch"]:
+                  "refs/heads/main", "workflow_dispatch", "Preflight publish permission",
+                  "scripts/bump_version.py --check", "gh release upload"]:
         if token not in s:
             fail("workflow missing standard step: " + token)
     if "yueshen-kernel-${TAG}.apk" not in s:
         fail("workflow release asset name must match update.json")
+    if "needs: build" not in s or "publish:" not in s:
+        fail("workflow must have a publish job that depends on the build")
+    if "pull_request" in s.split("jobs:")[1]:
+        fail("publish job must not be conditioned on pull_request")
 
 # ---- Result ----
 count = len([p for p in ROOT.rglob("*") if p.is_file()])

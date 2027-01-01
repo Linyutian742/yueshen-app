@@ -384,14 +384,14 @@ window.YSAPP = (function () {
     var u = S.data.update;
     if (u && u.ok && u.hasUpdate) return '<span class="pill high">有新版本 v'+esc(u.latest)+'</span>';
     if (S.data.autoChecking) return '<span class="muted">检测中…</span>';
-    return esc((d && d.version) || 'v1.0.0');
+    return esc((d && d.version) || 'v1.0.2');
   }
   P.me = function () {
     var d = S.data.me || {};
     return appbar('悦神内核', '内核级手机安全防护') + '<div class="page">' +
       '<div class="card"><div class="flex" style="gap:12px;padding:4px 0 8px"><div class="logo">悦</div>' +
         '<div><div class="strong" style="font-size:15px">悦神用户</div>' +
-        '<div class="muted">ID: '+esc(d.id||'YS-20261211')+' · 内核版本 '+esc(d.version||'v1.0.0')+'</div></div></div></div>' +
+        '<div class="muted">ID: '+esc(d.id||'YS-20261211')+' · 内核版本 '+esc(d.version||'v1.0.2')+'</div></div></div></div>' +
       '<div class="section-title">已防护</div>' +
       card('', R({icon:'admin_panel_settings', title:'Root 权限',
         sub:(S.data.root||{}).method||'', tail:'<span class="pill '+((S.data.root||{}).rooted?'brand':'')+'">'+
